@@ -6,7 +6,8 @@ export type Config = {
   entite_cedyan: number | null;
   entite_enr: number | null;
   multi_societe: boolean;
-  tva: number;               // taux de TVA appliqué aux lignes (les prix du QG sont des TTC finaux)
+  tva: number;               // TVA de la main-d'œuvre (pose, SAV, déplacement) : 8,5 %
+  tva_produits: number;      // TVA du matériel : 0 % (les prix du QG sont des TTC finaux)
   acompte_pct: number;       // acompte par défaut des chantiers
   entrepot_id: number | null;
   relance_auto: boolean;     // relance automatique des impayés (désactivée par défaut : Yann relance en un clic)
@@ -14,7 +15,7 @@ export type Config = {
 };
 
 export const DEFAUT: Config = {
-  entite_cedyan: 1, entite_enr: null, multi_societe: false, tva: 8.5, acompte_pct: 30,
+  entite_cedyan: 1, entite_enr: null, multi_societe: false, tva: 8.5, tva_produits: 0, acompte_pct: 30,
   entrepot_id: null, relance_auto: false, relance_impayes_jours: [7, 15, 30],
 };
 

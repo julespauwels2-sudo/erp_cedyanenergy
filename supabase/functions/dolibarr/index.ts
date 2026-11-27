@@ -21,7 +21,10 @@ import { cors } from "./cors.ts";
 import { client, DEFAUT, ErreurDoli, filtre, jour, ts, acces, type Config, type Doli, type Entite } from "./client.ts";
 import { identite, gabarit, envoyerEmail, esc, euro, dateFr } from "./courrier.ts";
 
-const ACTIONS_ROBOT = new Set(["synchro_stock", "synchro_factures"]);
+const ACTIONS_ROBOT = new Set(["synchro_stock", "synchro_factures", "etat"]);
+// Une ligne sans produit du catalogue qui parle de pose, d'intervention ou de déplacement = main-d'œuvre
+const MAIN_OEUVRE = /pose|install|main.d|d[ée]placement|intervention|mise en service|raccordement|diagnostic|forfait|heure/i;
+const estMainOeuvre = (l: any) => !l.produit_id && MAIN_OEUVRE.test(String(l.libelle || ""));
 const EMAIL_OK = /^[^@\s'"]+@[^@\s'"]+\.[^@\s'"]+$/;
 
 Deno.serve(async (req) => {
@@ -266,14 +269,15 @@ async function envoyerDevis(sb: any, doli: Doli, cfg: Config, devisId: string) {
 
 async function ajouterLigne(sb: any, doli: Doli, chemin: string, e: Entite, cfg: Config, l: { libelle?: string; produit_id?: string | null; quantite?: number; prix_unitaire?: number; remise_pct?: number; main_oeuvre?: boolean }) {
   let fk: number | null = null;
-  if (l.produit_id && !l.main_oeuvre) {
+  const mo = l.main_oeuvre ?? estMainOeuvre(l);
+  if (l.produit_id && !mo) {
     const { data: p } = await sb.from("produits").select("ref_dolibarr").eq("id", l.produit_id).maybeSingle();
     if (p?.ref_dolibarr) fk = await idProduit(sb, doli, p.ref_dolibarr).catch(() => null);
   }
   await doli.post(chemin, {
     desc: String(l.libelle || "Article").slice(0, 500), qty: Number(l.quantite) || 1,
-    subprice: Number(l.prix_unitaire) || 0, price_base_type: "TTC", tva_tx: cfg.tva,
-    remise_percent: Number(l.remise_pct) || 0, product_type: l.main_oeuvre ? 1 : 0, fk_product: fk || undefined,
+    subprice: Number(l.prix_unitaire) || 0, price_base_type: "TTC", tva_tx: mo ? cfg.tva : (cfg.tva_produits ?? 0),
+    remise_percent: Number(l.remise_pct) || 0, product_type: mo ? 1 : 0, fk_product: fk || undefined,
   }, e);
 }
 
@@ -336,7 +340,14 @@ async function factureChantier(sb: any, doli: Doli, cfg: Config, chantierId: str
     const pct = Number(pctDemande) > 0 ? Number(pctDemande) : (Number(c.acompte_pct) || cfg.acompte_pct);
     const montant = Math.round(Number(d.total_ttc) * pct) / 100;
     const id = +(await doli.post("invoices", { ...base, type: 3 }, e));
-    await ajouterLigne(sb, doli, `invoices/${id}/lines`, e, cfg, { libelle: `Acompte de ${pct} % sur le devis ${d.numero || ""} (chantier ${c.numero || c.client_nom})`, quantite: 1, prix_unitaire: montant, main_oeuvre: true });
+    // L'acompte suit la TVA du devis : part matériel (0 %) et part main-d'œuvre (8,5 %)
+    const { data: ld } = await sb.from("devis_lignes").select("libelle,produit_id,quantite,prix_unitaire,remise_pct").eq("devis_id", d.id).is("alternative_de", null);
+    const tot = (l: any) => (Number(l.quantite) || 0) * (Number(l.prix_unitaire) || 0) * (1 - (Number(l.remise_pct) || 0) / 100);
+    const mo = (ld || []).filter(estMainOeuvre).reduce((a: number, l: any) => a + tot(l), 0), tout = (ld || []).reduce((a: number, l: any) => a + tot(l), 0) || Number(d.total_ttc);
+    const partMo = Math.round(montant * (mo / tout) * 100) / 100, partMat = Math.round((montant - partMo) * 100) / 100;
+    const lib = `Acompte de ${pct} % sur le devis ${d.numero || ""} (chantier ${c.numero || c.client_nom})`;
+    if (partMat > 0) await ajouterLigne(sb, doli, `invoices/${id}/lines`, e, cfg, { libelle: lib + (partMo > 0 ? " : matériel" : ""), quantite: 1, prix_unitaire: partMat, main_oeuvre: false });
+    if (partMo > 0) await ajouterLigne(sb, doli, `invoices/${id}/lines`, e, cfg, { libelle: lib + " : main-d'œuvre", quantite: 1, prix_unitaire: partMo, main_oeuvre: true });
     const r = await finaliserFacture(sb, doli, e, id, { type, chantier_id: c.id, devis_id: d.id, client_nom: c.client_nom, email: c.email, telephone: c.telephone }, envoyer);
     return { ...r, avertissement };
   }
