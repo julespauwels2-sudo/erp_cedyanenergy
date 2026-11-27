@@ -118,7 +118,7 @@ async function etat(sb: any, cfg: Config) {
   await journal(sb, "etat", true, `Dolibarr ${st?.success?.dolibarr_version || "?"} en ${duree} ms`);
   return {
     ok: true, connecte: true, version: st?.success?.dolibarr_version || null, duree_ms: duree, lent: duree > 4000,
-    entites: (entites || []).map((x: any) => ({ id: +x.id, nom: x.label || x.name })), config: cfg,
+    entites: (Array.isArray(entites) ? entites : []).map((x: any) => ({ id: +x.id, nom: x.label || x.name })), config: cfg,
   };
 }
 
@@ -342,11 +342,10 @@ async function factureChantier(sb: any, doli: Doli, cfg: Config, chantierId: str
   }
 
   // Solde : toutes les lignes du devis, moins l'acompte déjà facturé
+  if (!d) throw new ErreurDoli(0, "Le chantier n'a pas de devis : faites la facture de solde dans Dolibarr.");
   const id = +(await doli.post("invoices", { ...base, type: 0 }, e));
-  if (d) {
-    const { data: lignes } = await sb.from("devis_lignes").select("*").eq("devis_id", d.id).is("alternative_de", null).order("ordre");
-    for (const l of lignes || []) await ajouterLigne(sb, doli, `invoices/${id}/lines`, e, cfg, l);
-  } else throw new ErreurDoli(0, "Le chantier n'a pas de devis : faites la facture de solde dans Dolibarr.");
+  const { data: lignes } = await sb.from("devis_lignes").select("*").eq("devis_id", d.id).is("alternative_de", null).order("ordre");
+  for (const l of lignes || []) await ajouterLigne(sb, doli, `invoices/${id}/lines`, e, cfg, l);
   const { data: acomptes } = await sb.from("factures").select("*").eq("chantier_id", c.id).eq("type", "acompte").neq("statut", "annulee");
   for (const a of acomptes || []) {
     try {
