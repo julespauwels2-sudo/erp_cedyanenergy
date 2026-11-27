@@ -246,6 +246,24 @@ canvas{touch-action:none}
   #recentrer{right:10px;bottom:calc(86px + env(safe-area-inset-bottom,0px))}
 }
 @media (prefers-reduced-motion: reduce){ *{transition:none!important;animation:none!important} }
+/* ---- Ma journée : l'écran simple du matin ---- */
+#journee{position:fixed;inset:0;z-index:60;background:rgba(8,23,13,.72);display:flex;align-items:flex-start;justify-content:center;padding:max(18px,env(safe-area-inset-top)) 14px 18px;overflow-y:auto}
+#journee .j-carte{background:#fff;color:#16241a;border-radius:24px;max-width:620px;width:100%;padding:24px 22px;box-shadow:0 30px 60px -20px rgba(0,0,0,.6);font-size:17px}
+#journee h2{margin:0;font-size:1.7rem;font-weight:900;letter-spacing:-.02em;color:#14551f}
+#journee .j-date{margin:2px 0 16px;color:#56665b}
+#journee ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+#journee a.j-l{display:flex;align-items:center;gap:14px;text-decoration:none;color:#16241a;background:#f3f6f2;border-radius:16px;padding:14px 16px;min-height:64px;border:2px solid transparent}
+#journee a.j-l:hover,#journee a.j-l:focus-visible{border-color:#fbbb10}
+#journee a.j-l.urg{background:#fdecea}
+#journee .j-n{font-size:1.7rem;font-weight:900;min-width:48px;text-align:center;color:#14551f}
+#journee .urg .j-n{color:#b42318}
+#journee .j-t{flex:1;line-height:1.25}#journee .j-t small{display:block;color:#56665b;font-size:.85rem}
+#journee .j-go{font-size:1.4rem;color:#56665b}
+#journee .j-ok{background:#e7f3e7;border-radius:16px;padding:18px;font-size:1.1rem}
+#journee .j-bas{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+#journee .j-bas button,#journee .j-bas a{flex:1 1 200px;min-height:54px;border-radius:999px;font:inherit;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;text-decoration:none}
+#journee .j-magasin{background:#fbbb10;border:0;color:#16241a}
+#journee .j-sec{background:#fff;border:2px solid #dfe7e0;color:#16241a}
 </style>
 </head>
 <body>
@@ -262,7 +280,9 @@ canvas{touch-action:none}
   <button class="chip seul-mobile" id="btnMissions2" aria-label="Missions du jour">🎯 <b id="mcount2">0/4</b></button>
   <button class="chip seul-mobile" id="btnMenu" aria-expanded="false" aria-controls="menu-actions" aria-label="Menu">☰</button>
   <div class="actions" id="menu-actions">
+    <button class="chip chip--jaune" id="btnJournee" type="button">☀️ Ma journée</button>
     <a class="chip chip--jaune doublon" href="devis.html?nouveau">Faire un devis</a>
+    <a class="chip" href="paiements.html">💶 Paiements</a>
     <a class="chip doublon" href="devis.html">Devis</a>
     <a class="chip doublon" href="agenda.html">Agenda</a>
     <a class="chip" href="stock.html">Stock</a>
@@ -282,6 +302,8 @@ canvas{touch-action:none}
   <ul id="mlist"></ul>
 </section>
 
+<section id="journee" role="dialog" aria-modal="true" aria-labelledby="j-titre" hidden><div class="j-carte"><h2 id="j-titre">Bonjour</h2><p class="j-date" id="j-date"></p><div id="j-liste"></div>
+  <div class="j-bas"><button class="j-magasin" id="j-fermer" type="button">🏪 Voir mon magasin</button><a class="j-sec" href="devis.html?nouveau">＋ Faire un devis</a></div></div></section>
 <div id="cycloneBanner" role="status" hidden>Vigilance cyclonique : chantiers suspendus, stock à sécuriser.</div>
 <div id="labels"></div>
 <button class="chip" id="recentrer" hidden aria-label="Revenir à la vue d'ensemble">⤾ Vue d'ensemble</button>
@@ -329,7 +351,7 @@ const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const euroD = (n) => (Number(n) || 0).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 const dateC = (d) => d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "";
 const S = { open:null, cyclone:false, moi:null };
-const DATA = { demandes:[], devis:[], kbis:[], produits:[], pose:[], stock:[], receptions:0, sav:[], chantiers:[] };
+const DATA = { demandes:[], devis:[], kbis:[], produits:[], pose:[], stock:[], receptions:0, sav:[], chantiers:[], impayes:[], rdv:[] };
 
 // Le stock est rangé par familles du catalogue (les quantités arriveront avec l'étape Stock)
 const BAIES = {
@@ -370,6 +392,12 @@ async function charger() {
     sb.from("chantiers").select("id,numero,client_nom,telephone,commune,kwc,etape,date_visite,date_pose,date_mise_en_service,created_at").neq("etape", "annule").order("created_at").limit(500),
   ]);
   DATA.chantiers = ch.error ? [] : (ch.data || []);
+  const aujd = new Date().toLocaleDateString('en-CA');
+  const [fi, ag] = await Promise.all([
+    sb.from("factures").select("id,client_nom,reste_a_payer,echeance,statut").eq("statut", "impayee").limit(500),
+    sb.from("agenda").select("id,type,titre,jour,heure_debut,fait").eq("jour", aujd).limit(50),
+  ]);
+  DATA.impayes = fi.error ? [] : (fi.data || []); DATA.rdv = ag.error ? [] : (ag.data || []).filter((x) => !x.fait);
   DATA.sav = sv.error ? [] : (sv.data || []);
   const err = [dm, dv, kb, pr].find((r) => r.error); if (err) throw err.error;
   DATA.stock = st.error ? [] : (st.data || []); DATA.receptions = rc.error ? 0 : (rc.count || 0);
@@ -1073,6 +1101,39 @@ document.getElementById('co-lien').addEventListener('click',async()=>{
 document.getElementById('btnNotifs').addEventListener('click',()=>{ menuAct.classList.remove('ouvert'); window.QGNotifs && QGNotifs.ouvrir(sb); });
 document.getElementById('btnSortir').addEventListener('click',async()=>{ await sb.auth.signOut(); location.reload(); });
 
+/* ---- Ma journée : ce que Yann doit faire, en gros boutons, chaque matin ---- */
+function journee(forcer){
+  const z=document.getElementById('journee'), jour=new Date().toLocaleDateString('en-CA');
+  let vu=null; try{ vu=localStorage.getItem('qg-journee'); }catch{}
+  if(!forcer && vu===jour) return;
+  try{ localStorage.setItem('qg-journee',jour); }catch{}
+  const auj=jour, retard=DATA.impayes.filter((f)=>f.echeance && f.echeance<auj);
+  const duJour=DATA.chantiers.filter((c)=>(c.date_visite && new Date(c.date_visite).toLocaleDateString('en-CA')===auj) || c.date_pose===auj);
+  const savJour=DATA.sav.filter((x)=>x.creneau && new Date(x.creneau).toLocaleDateString('en-CA')===auj);
+  const euroR=(l)=>l.reduce((a,f)=>a+(+f.reste_a_payer||0),0).toLocaleString('fr-FR',{maximumFractionDigits:0})+' €';
+  const L=[
+    [savUrgent().length,'SAV urgent à rappeler','SAV urgents à rappeler',savUrgent().map((x)=>x.nom).slice(0,3).join(', '),'sav.html',true],
+    [retard.length,'paiement en retard','paiements en retard',retard.length?euroR(retard)+' à récupérer':'','paiements.html',true],
+    [DATA.rdv.length+savJour.length+duJour.length,'rendez-vous aujourd\'hui','rendez-vous aujourd\'hui',[...DATA.rdv.map((r)=>(r.heure_debut?String(r.heure_debut).slice(0,5).replace(':','h')+' ':'')+r.titre),...savJour.map((x)=>'SAV '+(x.nom||'')),...duJour.map((c)=>(c.date_pose===auj?'Pose ':'Visite ')+c.client_nom)].slice(0,3).join(' · '),'agenda.html'],
+    [devisSt('brouillon').length,'devis à vérifier et valider','devis à vérifier et valider','Préparés tout seuls depuis le site','devis.html'],
+    [devisSt('valide').length,'devis validé à envoyer','devis validés à envoyer','','devis.html'],
+    [aAppeler().length,'client à appeler','clients à appeler','Devis envoyés sans réponse','devis.html'],
+    [savATraiter().length-savUrgent().length,'demande SAV à planifier','demandes SAV à planifier','','sav.html'],
+    [DATA.kbis.length,'compte pro à valider (Kbis)','comptes pros à valider (Kbis)',DATA.kbis.map((k)=>k.entreprise||k.nom).slice(0,3).join(', '),'https://cedyan-energy.net/dashboard.html'],
+    [DATA.receptions,'livraison à ranger dans le stock','livraisons à ranger dans le stock','','stock.html?v=reception'],
+  ].filter((l)=>l[0]>0);
+  const prenom=((S.moi&&S.moi.nom)||'Yann').split(' ')[0];
+  const h=new Date().getHours();
+  document.getElementById('j-titre').textContent=(h<12?'Bonjour ':h<18?'Bon après-midi ':'Bonsoir ')+prenom+' 👋';
+  const d=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+  document.getElementById('j-date').textContent=d.charAt(0).toUpperCase()+d.slice(1)+(L.length?' · voici ce qui t\'attend, dans l\'ordre :':'');
+  document.getElementById('j-liste').innerHTML=L.length?`<ul>${L.map(([n,s1,s2,sous,href,urg])=>`<li><a class="j-l ${urg?'urg':''}" href="${href}" ${href.startsWith('http')?'target="_blank" rel="noopener"':''}><span class="j-n">${n}</span><span class="j-t">${n>1?s2:s1}${sous?`<small>${esc(sous)}</small>`:''}</span><span class="j-go" aria-hidden="true">›</span></a></li>`).join('')}</ul>`
+    :`<p class="j-ok">✅ Rien d'urgent : tout est à jour. Bonne journée !</p>`;
+  z.hidden=false; document.getElementById('j-fermer').focus();
+}
+document.getElementById('j-fermer').onclick=()=>{ document.getElementById('journee').hidden=true; };
+document.getElementById('btnJournee').onclick=()=>journee(true);
+document.addEventListener('keydown',(e)=>{ if(e.key==='Escape') document.getElementById('journee').hidden=true; });
 async function demarrer(){
   const { data:{ session } }=await sb.auth.getSession();
   if(!session) return montrerConnexion();
@@ -1082,7 +1143,7 @@ async function demarrer(){
   if(window.QGMotDePasse) QGMotDePasse.siBesoin(sb);
   document.querySelector('.who h1').textContent='QG de '+(eq.nom||'Yann').split(' ')[0];
   try{ await charger(); }catch(err){ toast('Oups','Données indisponibles : '+(err.message||err),'warn'); }
-  hud(); refresh();
+  hud(); refresh(); journee(false);
   setInterval(async()=>{ if(document.hidden) return; try{ await charger(); refresh(); if(S.open){ const y=panel.scrollTop; render(); panel.scrollTop=y; } }catch{} },60000);
 }
 sb.auth.onAuthStateChange((ev)=>{ if(ev==='SIGNED_IN' && !S.moi) demarrer(); });

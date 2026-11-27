@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="favicon.png">
+<title>Paiements · QG Cedyan</title>
+<style>
+@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url("InterVariable.woff2") format("woff2")}
+:root{--vert:#14551f;--vert-2:#218034;--nuit:#08170d;--soleil:#fbbb10;--papier:#f3f6f2;--carte:#fff;--encre:#16241a;--encre-2:#56665b;--trait:#dfe7e0;--alerte:#9a5b00;--alerte-fond:#fff4d6;--rouge:#b42318;color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--papier);color:var(--encre);font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--soleil);outline-offset:2px}
+[hidden]{display:none!important}
+.barre{background:var(--nuit);color:#fff;padding:calc(12px + env(safe-area-inset-top,0px)) 20px 12px;display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:20}
+.barre h1{margin:0;font-size:18px;font-weight:900;letter-spacing:-.02em}
+.barre a{color:#fff;opacity:.85;text-decoration:none;font-size:14px}
+.barre .esp{flex:1}
+.etat{font-size:13px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.14)}
+.etat.err{background:var(--rouge)}
+main{max-width:1000px;margin:0 auto;padding:18px 16px 60px}
+.onglets{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.onglet{border:1.5px solid var(--trait);background:var(--carte);border-radius:999px;padding:8px 16px;font-weight:700;cursor:pointer}
+.onglet[aria-selected="true"]{background:var(--nuit);border-color:var(--nuit);color:#fff}
+.onglet b{background:var(--soleil);color:var(--encre);border-radius:8px;padding:0 6px;margin-left:4px;font-size:12px}
+.carte{background:var(--carte);border:1px solid var(--trait);border-radius:18px;padding:18px;margin-bottom:14px}
+.carte h2{margin:0 0 6px;font-size:1.3rem;font-weight:900;letter-spacing:-.02em}
+.meta{font-size:13px;color:var(--encre-2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 18px;border-radius:999px;border:1.5px solid var(--trait);background:var(--carte);font-weight:700;cursor:pointer;text-decoration:none;color:var(--encre)}
+.btn.jaune{background:var(--soleil);border-color:var(--soleil)}
+.btn.vert{background:var(--vert-2);border-color:var(--vert-2);color:#fff}
+.btn.petit{min-height:32px;padding:0 12px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:wait}
+.outils{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.outils input[type=search]{flex:1;min-width:200px;border:1.5px solid var(--trait);border-radius:999px;padding:10px 16px;background:var(--carte)}
+.puce{border:1.5px solid var(--trait);background:var(--carte);border-radius:999px;padding:6px 12px;font-weight:700;font-size:13px;cursor:pointer}
+.puce[aria-pressed="true"]{background:var(--nuit);border-color:var(--nuit);color:#fff}
+.tab{width:100%;border-collapse:collapse;background:var(--carte);border:1px solid var(--trait);border-radius:18px;overflow:hidden}
+.tab th.n{text-align:right}
+.tab th{text-align:left;font-size:12px;color:var(--encre-2);font-weight:600;padding:10px 12px;border-bottom:1.5px solid var(--trait);background:#fafcf9}
+.tab td{padding:10px 12px;border-bottom:1px solid var(--trait);vertical-align:middle}
+.tab tr.clic{cursor:pointer}
+.tab tr.clic:hover td{background:#f8faf7}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dispo{font-weight:800}
+.alerte .dispo{color:var(--alerte)}
+.badge{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;background:var(--alerte-fond);color:var(--alerte)}
+.ref{font-size:12px;color:var(--encre-2)}
+.edit{display:flex;gap:8px;flex-wrap:wrap;align-items:end;padding:10px 0 4px}
+.edit label{display:grid;gap:3px;font-size:12px;color:var(--encre-2)}
+.edit input{border:1.5px solid var(--trait);border-radius:10px;padding:8px 10px;width:130px;background:#fff}
+.lignes{display:grid;gap:8px;margin:12px 0}
+.ligne{display:grid;grid-template-columns:minmax(0,1fr) 110px 34px;gap:8px;align-items:center;border:1px solid var(--trait);border-radius:14px;padding:10px 12px;background:#fff}
+.ligne.doute{border-left:5px solid var(--alerte)}
+.ligne select,.ligne input{border:1.5px solid var(--trait);border-radius:10px;padding:8px 10px;width:100%;background:#fff}
+.ligne .orig{grid-column:1/-1;font-size:12px;color:var(--alerte)}
+.x{width:34px;height:34px;border-radius:9px;border:1px solid var(--trait);background:#fff;cursor:pointer}
+.groupe{border:1px solid var(--trait);border-radius:16px;padding:14px;margin-bottom:12px;background:#fff}
+.groupe h3{margin:0 0 8px;font-size:1.05rem;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.vide{text-align:center;color:var(--encre-2);padding:26px}
+.fichier{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.fichier input{display:none}
+.connexion{max-width:380px;margin:60px auto}
+.connexion input{width:100%;border:1.5px solid var(--trait);border-radius:12px;padding:12px;margin:6px 0;background:#fff}
+.connexion .btn{width:100%;margin-top:8px}
+@media (max-width:640px){.tab .cache-mobile{display:none}.ligne{grid-template-columns:1fr 90px 34px}}
+/* ===== Habillage aux couleurs du site Cedyan Energy ===== */
+:root{--vert-site:#218034;--vert-fonce:#14551f;--nuit-site:#0d3a16;--bleu-site:#2b4b9b;--menthe:#9fcda1;--menthe-pale:#e7f3e7;--ombre:0 18px 40px -22px rgba(20,60,30,.35);--r-l:22px;--r-xl:32px}
+html,body{background:#f3f6f2}
+.hero-qg{position:relative;isolation:isolate;overflow:hidden;color:#fff;background:radial-gradient(ellipse at 78% 0%,#1d4a28,#08170d 72%);padding:calc(14px + env(safe-area-inset-top,0px)) 0 28px}
+.hero-qg::after{content:"";position:absolute;right:-120px;top:-160px;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,rgba(251,187,16,.38),rgba(251,187,16,0) 65%);z-index:-1;pointer-events:none}
+.hero-qg__in{max-width:1000px;margin:0 auto;padding:0 18px}
+.hero-qg__haut{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.hero-qg__logo{width:150px;height:auto;display:block}
+.hero-qg__haut nav{display:flex;gap:6px;flex-wrap:wrap}
+.hero-qg__haut nav a{color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:8px 14px;border-radius:999px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35)}
+.hero-qg__haut nav a:hover{background:rgba(255,255,255,.1)}
+.hero-qg__haut .esp{flex:1}
+.hero-qg .etat{background:rgba(255,255,255,.16);color:#fff;font-weight:600}
+.hero-qg .etat.err{background:#b42318}
+.hero-qg__titre{margin:26px 0 0;max-width:640px}
+.hero-qg__kicker{display:inline-flex;align-items:center;gap:8px;margin:0 0 10px;padding:6px 14px;border-radius:999px;background:rgba(159,205,161,.16);color:#c8e6c9;font-weight:700;font-size:.88rem}
+.hero-qg__kicker::before{content:"";width:8px;height:8px;border-radius:50%;background:#fbbb10;box-shadow:0 0 0 4px rgba(251,187,16,.25)}
+.hero-qg h1{margin:0;font-size:clamp(1.9rem,4vw,2.8rem);font-weight:900;letter-spacing:-.035em;line-height:1.05}
+.hero-qg__sous{margin:10px 0 0;color:#cfe3d2;font-size:1.02rem}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:24px}
+.kpi{display:grid;gap:2px;text-align:left;background:#fff;color:#16241a;border:0;border-radius:var(--r-l);padding:16px 18px;box-shadow:0 20px 40px -24px rgba(0,0,0,.6);cursor:pointer;transition:transform .2s,box-shadow .2s;font:inherit}
+.kpi:hover{transform:translateY(-3px);box-shadow:0 24px 44px -22px rgba(0,0,0,.65)}
+.kpi span{font-size:.85rem;color:#56665b;font-weight:600;display:flex;align-items:center;gap:8px}
+.kpi span::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--k,#218034)}
+.kpi b{font-size:2rem;font-weight:900;letter-spacing:-.03em;line-height:1.1}
+.kpi small{font-size:.82rem;color:#56665b}
+.kpi.chaud b{color:#9a5b00}
+body.edition .hero-qg__titre,body.edition .kpis{display:none}
+body.edition .hero-qg{padding-bottom:14px}
+.embed .hero-qg{display:none}
+main{padding-top:24px}
+/* Boutons comme sur le site */
+.btn{min-height:46px;padding:0 22px;border-radius:999px;font-weight:700;transition:transform .2s,box-shadow .2s,background-color .2s}
+.btn:hover:not(:disabled){transform:translateY(-2px)}
+.btn.vert{background:var(--vert-site);border-color:var(--vert-site);color:#fff;box-shadow:0 12px 24px -14px rgba(33,128,52,.7)}
+.btn.jaune{background:#fbbb10;border-color:#fbbb10;color:#16241a;box-shadow:0 12px 24px -14px rgba(251,187,16,.9)}
+/* Filtres et onglets */
+.puce,.onglet{border:0;background:#fff;box-shadow:inset 0 0 0 1.5px #dfe7e0;color:#14551f;font-weight:700;border-radius:999px;padding:9px 16px;transition:background-color .2s}
+.puce:hover,.onglet:hover{background:#e7f3e7}
+.puce[aria-pressed="true"],.onglet[aria-selected="true"]{background:#14551f;color:#fff;box-shadow:none}
+/* Cartes */
+.carte,.groupe{border-radius:var(--r-l);box-shadow:var(--ombre);border-color:#e3ebe4}
+.item{border-radius:var(--r-l);border:1px solid #e3ebe4;box-shadow:0 10px 26px -22px rgba(20,60,30,.45);position:relative;overflow:hidden;padding-left:24px;transition:transform .2s,box-shadow .2s}
+.item::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--acc,#dfe7e0)}
+.item:hover{transform:translateY(-2px);box-shadow:var(--ombre);border-color:#9fcda1}
+.item[data-st="brouillon"]{--acc:#fbbb10}.item[data-st="valide"]{--acc:#8b5cf6}.item[data-st="envoye"]{--acc:#2b4b9b}.item[data-st="accepte"]{--acc:#218034}.item[data-st="refuse"],.item[data-st="expire"]{--acc:#b9c4bb}
+.item .tot{font-size:1.15rem;font-weight:900;color:#14551f}
+.badge{border-radius:999px;padding:3px 10px;background:#e7f3e7;color:#14551f;font-weight:700}
+.badge.alerte{background:#fff4d6;color:#9a5b00}
+.badge.ok{background:#14551f;color:#fff}
+.tab{border-radius:var(--r-l);box-shadow:var(--ombre);border-color:#e3ebe4}
+.tab th{background:#e7f3e7;color:#14551f}
+.ligne,.lg{border-radius:18px;box-shadow:0 8px 20px -18px rgba(20,60,30,.5)}
+.outils input[type=search],.ajout input{border-radius:999px;box-shadow:0 8px 20px -18px rgba(20,60,30,.5)}
+.vide{background:#fff;border-radius:var(--r-l);box-shadow:var(--ombre);padding:30px}
+.pied{background:radial-gradient(ellipse at 80% 0%,#1d4a28,#08170d 75%)}
+.btn.danger{background:#fff;border-color:#f3c7c2;color:#b42318}.btn.danger:hover{background:#fdecea}
+.zone-danger{margin-top:18px;padding-top:14px;border-top:1px dashed #e3ebe4;display:flex;justify-content:flex-end}
+@media (max-width:640px){
+  .hero-qg__sous{display:none}.hero-qg h1{font-size:1.5rem}.hero-qg__titre{margin-top:14px}.hero-qg__logo{width:120px}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px}.kpi{padding:12px 14px}.kpi b{font-size:1.5rem}.kpi small{display:none}
+  .onglets{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 14px;padding:2px 16px 6px}.onglet{flex:none;white-space:nowrap}
+}
+</style>
+</head>
+<body>
+<header class="hero-qg">
+  <div class="hero-qg__in">
+    <div class="hero-qg__haut"><img class="hero-qg__logo" src="logo-cedyan.png" alt="Cedyan Energy" width="150" height="45"><nav><a href="/">← QG</a><a href="devis.html">Devis</a><a href="chantiers.html">Chantiers</a></nav><span class="esp"></span><span class="etat" id="etat" hidden></span></div>
+    <div class="hero-qg__titre"><p class="hero-qg__kicker">Factures Cedyan et ENR Pose (Dolibarr)</p><h1>Qui doit de l'argent ?</h1><p class="hero-qg__sous">Les factures en retard d'abord. Un clic pour relancer par e-mail, un clic pour appeler.</p></div>
+    <div class="kpis" id="kpis"></div>
+  </div>
+</header>
+<main id="app"><p class="vide">Chargement…</p></main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="dolibarr.js"></script>
+<script>
+(() => {
+"use strict";
+const sb = window.supabase.createClient("https://uotqqkhraqxtlssgavlm.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVvdHFxa2hyYXF4dGxzc2dhdmxtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEyNDI1NTAsImV4cCI6MjEwNjgxODU1MH0.61NliFrPeWNilEmXPayAONTIVF49tmq3arjgdzSwPpM");
+const app = document.getElementById("app"), etat = document.getElementById("etat");
+const { esc, eur, date, enRetard, joursRetard, TYPE } = QGDoli;
+function info(t, err) { etat.hidden = !t; etat.textContent = t || ""; etat.classList.toggle("err", !!err); if (t && !err) { clearTimeout(info.t); info.t = setTimeout(() => (etat.hidden = true), 3500); } }
+const SOC = { cedyan: "Cedyan", enr: "ENR Pose" };
+let F = [], J = [], vue = "a_payer";
+
+async function charger() {
+  const [f, j] = await Promise.all([
+    sb.from("factures").select("*").neq("statut", "annulee").order("echeance", { ascending: true, nullsFirst: false }).limit(1000),
+    sb.from("dolibarr_journal").select("*").order("created_at", { ascending: false }).limit(15),
+  ]);
+  if (f.error) throw f.error;
+  F = f.data || []; J = j.data || [];
+}
+
+function kpis() {
+  const ap = F.filter((x) => x.statut === "impayee"), rt = ap.filter(enRetard);
+  const somme = (l) => l.reduce((a, x) => a + (Number(x.reste_a_payer) || 0), 0);
+  const k = (t, v, s, c) => `<div class="kpi"><span>${t}</span><b style="color:${c}">${v}</b><small>${s}</small></div>`;
+  document.getElementById("kpis").innerHTML = k("En retard", eur(somme(rt)), `${rt.length} facture(s)`, rt.length ? "#c0392b" : "#14551f")
+    + k("À payer (pas encore en retard)", eur(somme(ap) - somme(rt)), `${ap.length - rt.length} facture(s)`, "#14551f")
+    + k("Payé ce mois", eur(F.filter((x) => x.statut === "payee" && (x.maj_le || "").slice(0, 7) === new Date().toISOString().slice(0, 7)).reduce((a, x) => a + (Number(x.total_ttc) || 0), 0)), "selon Dolibarr", "#14551f");
+}
+
+function carte(f) {
+  const r = enRetard(f), tel = (f.telephone || "").replace(/\s/g, "");
+  return `<section class="carte" style="${r ? "border-left:6px solid #c0392b" : ""}">
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline">
+      <h2 style="margin:0">${esc(f.client_nom || "Client")}</h2>
+      <b style="font-size:1.4rem">${eur(f.statut === "payee" ? f.total_ttc : f.reste_a_payer)}</b></div>
+    <p class="meta">${esc(SOC[f.entite])} · ${esc(TYPE[f.type] || "Facture")} ${esc(f.ref || "")}${f.date_facture ? " du " + date(f.date_facture) : ""}
+      ${f.statut === "payee" ? " · <b style='color:#218034'>Payée ✓</b>" : r ? ` · <b style="color:#c0392b">en retard de ${joursRetard(f)} jours</b>` : f.echeance ? " · à payer avant le " + date(f.echeance) : ""}
+      ${f.relances ? ` · relancé ${f.relances} fois (dernière le ${date(f.relance_le)})` : ""}</p>
+    ${f.statut === "impayee" ? `<div class="rangee" style="display:flex;gap:8px;flex-wrap:wrap">${tel ? `<a class="btn teal" href="tel:${esc(tel)}">📞 Appeler</a>` : ""}
+      ${f.email ? `<button class="btn ${r ? "jaune" : ""}" data-relance="${f.id}">✉️ Envoyer un rappel</button>` : `<span class="meta">Pas d'e-mail pour ce client</span>`}</div>` : ""}</section>`;
+}
+
+function rendre() {
+  kpis();
+  const ap = F.filter((x) => x.statut === "impayee"), rt = ap.filter(enRetard), ok = ap.filter((x) => !enRetard(x));
+  const payees = F.filter((x) => x.statut === "payee").sort((a, b) => (b.maj_le || "").localeCompare(a.maj_le || "")).slice(0, 30);
+  const tab = (k, t, n) => `<button class="puce" data-v="${k}" aria-pressed="${vue === k}">${t}${n != null ? " (" + n + ")" : ""}</button>`;
+  let h = `<div class="outils" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px">${tab("a_payer", "À encaisser", ap.length)}${tab("payees", "Payées", null)}${tab("dolibarr", "Connexion Dolibarr", null)}<span style="flex:1"></span>
+    <button class="btn petit" id="maj">🔄 Mettre à jour</button></div>`;
+  if (vue === "a_payer") {
+    h += rt.length ? `<h2 style="margin:6px 0 10px">🔴 En retard</h2>${rt.map(carte).join("")}` : `<p class="vide">✅ Aucun paiement en retard.</p>`;
+    if (ok.length) h += `<h2 style="margin:18px 0 10px">Bientôt à payer</h2>${ok.map(carte).join("")}`;
+  } else if (vue === "payees") h += payees.length ? payees.map(carte).join("") : `<p class="vide">Aucune facture payée pour l'instant.</p>`;
+  else h += `<section class="carte" id="doli-etat"><h2>Connexion à Dolibarr</h2><p class="meta">Vérification…</p></section>
+    <section class="carte"><h2>Catalogue</h2><p class="meta">Relie automatiquement les produits du site aux produits Dolibarr qui ont la même référence (rien n'est créé ni supprimé dans Dolibarr).</p><button class="btn" id="rappro">Relier le catalogue à Dolibarr</button><p class="meta" id="rappro-res"></p></section>
+    <section class="carte"><h2>Derniers échanges</h2>${J.length ? `<ul style="list-style:none;padding:0;margin:0">${J.map((x) => `<li style="padding:6px 0;border-bottom:1px solid #eef2ee"><b style="color:${x.ok ? "#218034" : "#c0392b"}">${x.ok ? "✓" : "✗"}</b> ${new Date(x.created_at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${esc(x.action)}<br><span class="meta">${esc((x.detail || "").slice(0, 220))}</span></li>`).join("")}</ul>` : `<p class="meta">Rien pour l'instant.</p>`}</section>`;
+  app.innerHTML = h;
+  app.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => { vue = b.dataset.v; rendre(); }));
+  app.querySelectorAll("[data-relance]").forEach((b) => (b.onclick = async () => {
+    const f = F.find((x) => x.id === b.dataset.relance);
+    if (!confirm(`Envoyer un rappel de paiement à ${f.client_nom || ""} (${f.email}) pour ${eur(f.reste_a_payer)} ?\n\nIl part au nom de ${SOC[f.entite]}.`)) return;
+    b.disabled = true; b.textContent = "Envoi…";
+    const r = await QGDoli.appeler(sb, "relancer_facture", { facture_id: f.id });
+    if (!r.ok) { b.disabled = false; b.textContent = "✉️ Envoyer un rappel"; return info(r.erreur || r.detail || "Envoi impossible", true); }
+    info("Rappel envoyé ✓"); await charger(); rendre();
+  }));
+  document.getElementById("maj").onclick = async (e) => {
+    e.target.disabled = true; e.target.textContent = "Mise à jour…";
+    const r = await QGDoli.appeler(sb, "synchro_factures");
+    if (!r.ok) info("Dolibarr : " + r.erreur, true); else info(`À jour : ${r.impayees} facture(s) à payer${r.payees ? ", " + r.payees + " payée(s) depuis la dernière fois" : ""}`);
+    await charger(); rendre();
+  };
+  if (vue === "dolibarr") {
+    QGDoli.appeler(sb, "etat").then((r) => {
+      const z = document.getElementById("doli-etat"); if (!z) return;
+      z.innerHTML = `<h2>Connexion à Dolibarr</h2>` + (r.ok && r.connecte
+        ? `<p>✅ Connecté (Dolibarr ${esc(r.version || "")}, réponse en ${(r.duree_ms / 1000).toFixed(1)} s${r.lent ? " : <b style='color:#c0392b'>lent</b>" : ""}).</p>
+           <p class="meta">${r.config.multi_societe ? `Deux sociétés séparées : Cedyan (entité ${r.config.entite_cedyan}) et ENR Pose (entité ${r.config.entite_enr || "non trouvée"}).` : "Une seule société dans Dolibarr pour l'instant : les factures ENR Pose attendront l'activation du multi-société."}</p>`
+        : `<p style="color:#c0392b">❌ ${esc(r.message || r.erreur || "Pas de connexion")}</p><p class="meta">Prévenez Jules : rien n'est perdu, tout est gardé dans le QG et sera recopié dès que la connexion revient.</p>`);
+    });
+    document.getElementById("rappro").onclick = async (e) => {
+      e.target.disabled = true; e.target.textContent = "Recherche…";
+      const r = await QGDoli.appeler(sb, "rapprocher_produits");
+      e.target.disabled = false; e.target.textContent = "Relier le catalogue à Dolibarr";
+      document.getElementById("rappro-res").textContent = r.ok ? `${r.relies} produit(s) reliés. ${r.sans_correspondance} sans référence identique dans Dolibarr.` : "Erreur : " + r.erreur;
+    };
+  }
+}
+
+function connexion(msg) {
+  app.innerHTML = `<form class="carte connexion" id="fco"><h2>Connexion</h2><p class="meta">Même accès que le QG.</p>${msg ? `<p class="badge">${esc(msg)}</p>` : ""}
+    <input id="em" type="email" placeholder="E-mail" autocomplete="username"><input id="mdp" type="password" placeholder="Mot de passe" autocomplete="current-password"><button class="btn jaune">Se connecter</button></form>`;
+  document.getElementById("fco").onsubmit = async (e) => { e.preventDefault(); const { error } = await sb.auth.signInWithPassword({ email: document.getElementById("em").value.trim(), password: document.getElementById("mdp").value }); if (error) return connexion("E-mail ou mot de passe incorrect."); demarrer(); };
+}
+async function demarrer() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return connexion();
+  const { data: eq } = await sb.from("staff").select("email").limit(1);
+  if (!eq || !eq.length) return connexion("Ce compte n'a pas accès aux paiements.");
+  if (new URLSearchParams(location.search).get("v") === "dolibarr") vue = "dolibarr";
+  try { await charger(); rendre(); } catch (e) { app.innerHTML = `<p class="vide">Erreur : ${esc(e.message || e)}</p>`; }
+}
+demarrer();
+})();
+</script>
+</body>
+</html>

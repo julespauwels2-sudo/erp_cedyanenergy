@@ -142,6 +142,7 @@ main{padding-top:24px}
 <main id="app"><p class="vide">Chargement…</p></main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="dolibarr.js"></script>
 <script>
 (() => {
 "use strict";
@@ -189,15 +190,15 @@ function vueStock() {
   const z = document.getElementById("zone");
   if (!L.articles.length) {
     z.innerHTML = `<section class="carte"><h2>Le stock n'est pas encore chargé</h2>
-      <p class="meta">Dès que Dolibarr sera joignable, les quantités se mettront à jour toutes seules. En attendant, exportez la liste des produits avec leur stock depuis Dolibarr (fichier Excel ou CSV) et importez-la ici.</p>
-      <div class="fichier"><label class="btn jaune">Importer l'export Dolibarr<input type="file" id="imp" accept=".csv,.xlsx,.xls"></label><span class="meta" id="impinfo"></span></div></section>`;
-    brancherImport(); return;
+      <p class="meta">Les quantités viennent de Dolibarr et se mettent à jour toutes seules chaque heure. Pour les charger tout de suite :</p>
+      <div class="fichier"><button class="btn jaune" id="doli-stock">🔄 Charger le stock depuis Dolibarr</button><label class="btn petit">ou importer un export (Excel/CSV)<input type="file" id="imp" accept=".csv,.xlsx,.xls" hidden></label><span class="meta" id="impinfo"></span></div></section>`;
+    brancherImport(); brancherDoli(); return;
   }
   const q = cherche.toLowerCase();
   const liste = L.articles.filter((a) => (filtre === "alerte" ? a.en_alerte : filtre === "reserve" ? a.reserve > 0 : true) && (!q || (a.libelle + " " + a.ref).toLowerCase().includes(q)));
   z.innerHTML = `<div class="outils"><input type="search" id="q" placeholder="Chercher un produit ou une référence" value="${esc(cherche)}">
     ${[["tout", "Tout"], ["alerte", "En alerte"], ["reserve", "Réservé"]].map(([k, l]) => `<button class="puce" data-f="${k}" aria-pressed="${filtre === k}">${l}</button>`).join("")}
-    <label class="btn petit">Réimporter<input type="file" id="imp" accept=".csv,.xlsx,.xls" hidden></label></div>
+    <button class="btn petit" id="doli-stock" title="Le stock se met aussi à jour tout seul chaque heure">🔄 Mettre à jour depuis Dolibarr</button></div>
     <p class="meta" id="impinfo"></p>
     <table class="tab"><thead><tr><th>Produit</th><th class="n">Réel</th><th class="n cache-mobile">Réservé</th><th class="n">Disponible</th><th class="n cache-mobile">Seuil</th></tr></thead>
     <tbody>${liste.slice(0, 400).map((a) => `<tr class="clic ${a.en_alerte ? "alerte" : ""}" data-r="${esc(a.ref)}"><td><b>${esc(a.libelle)}</b> ${a.en_alerte ? `<span class="badge alerte">À commander</span>` : ""}<div class="ref">${esc(a.ref)}${a.fournisseur ? " · " + esc(a.fournisseur) : ""}</div>
@@ -206,6 +207,7 @@ function vueStock() {
     ${liste.length > 400 ? `<p class="meta">400 premiers résultats affichés : précisez la recherche.</p>` : ""}`;
   const qi = document.getElementById("q"); qi.oninput = () => { cherche = qi.value; clearTimeout(qi.t); qi.t = setTimeout(() => { vueStock(); const n = document.getElementById("q"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
   z.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { filtre = b.dataset.f; vueStock(); }));
+  brancherDoli();
   z.querySelectorAll("tr[data-r]").forEach((tr) => (tr.onclick = (e) => { if (e.target.closest(".edit")) return; ouvert = ouvert === tr.dataset.r ? null : tr.dataset.r; vueStock(); }));
   document.getElementById("e-suppr")?.addEventListener("click", async () => {
     const a = L.articles.find((x) => x.ref === ouvert);
@@ -227,6 +229,18 @@ function vueStock() {
 }
 
 /* Import de l'export Dolibarr (Excel ou CSV) */
+// Stock = Dolibarr : les sorties du QG partent dans Dolibarr, puis on recopie les quantités
+function brancherDoli() {
+  const b = document.getElementById("doli-stock"); if (!b || !window.QGDoli) return;
+  b.onclick = async () => {
+    b.disabled = true; const t = b.textContent; b.textContent = "Mise à jour… (jusqu'à 1 minute)";
+    const r = await QGDoli.appeler(sb, "synchro_stock");
+    b.disabled = false; b.textContent = t;
+    if (!r.ok) return info("Dolibarr : " + r.erreur, true);
+    info(`Stock à jour : ${r.articles_mis_a_jour} produits${r.mouvements_envoyes ? `, ${r.mouvements_envoyes} mouvement(s) envoyé(s) à Dolibarr` : ""}`);
+    await charger(); rendre();
+  };
+}
 function brancherImport() {
   const inp = document.getElementById("imp"); if (!inp) return;
   inp.onchange = async () => {

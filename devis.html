@@ -205,6 +205,7 @@ main{padding-top:24px}
 <footer class="pied" id="pied" hidden></footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="dolibarr.js"></script>
 <script>
 (() => {
 "use strict";
@@ -649,6 +650,7 @@ function rendrePied() {
   document.getElementById("rouvrir")?.addEventListener("click", rouvrir);
   document.getElementById("pdf")?.addEventListener("click", telechargerPdf);
   document.getElementById("envoyer")?.addEventListener("click", envoyerAuClient);
+  document.getElementById("doli")?.addEventListener("click", () => copierDolibarr(false));
   // Le client a récupéré son matériel : le stock réservé pour ce devis sort du stock
   document.getElementById("livrer")?.addEventListener("click", async () => {
     if (!confirm("Le client a bien récupéré ou reçu son matériel ? Les produits réservés vont sortir du stock.")) return;
@@ -677,7 +679,20 @@ function rendrePied() {
   });
 }
 // Ce qu'on affiche une fois le devis validé, envoyé, accepté ou refusé
-function piedFige() {
+// Copie dans Dolibarr (même référence que le devis du QG, rangée dans « Réf. client »)
+function badgeDoli() {
+  const d = D.devis;
+  if (!window.QGDoli || d.statut === "brouillon" || !d.numero) return "";
+  return d.ref_dolibarr ? `<span class="meta" style="color:#fff">· Dolibarr : ${esc(d.ref_dolibarr)} ✓</span>` : `<button class="btn clair" id="doli">Copier dans Dolibarr</button>`;
+}
+async function copierDolibarr(silencieux) {
+  const b = document.getElementById("doli"); if (b) { b.disabled = true; b.textContent = "Copie…"; }
+  const r = await QGDoli.appeler(sb, "envoyer_devis", { devis_id: D.devis.id });
+  if (r.ok) { D.devis.ref_dolibarr = r.ref_dolibarr || D.devis.ref_dolibarr; if (!silencieux) afficherEtat("Devis copié dans Dolibarr (" + (r.entite === "enr" ? "ENR Pose" : "Cedyan") + ") : " + (r.ref_dolibarr || "")); rendre(); }
+  else { if (b) { b.disabled = false; b.textContent = "Copier dans Dolibarr"; } afficherEtat("Dolibarr : " + r.erreur + " (le devis est bien enregistré dans le QG, il sera recopié plus tard)", true); }
+}
+function piedFige() { return piedFige0() + badgeDoli(); }
+function piedFige0() {
   const d = D.devis, s = d.statut, txt = (t) => `<span class="meta" style="color:#fff">${t}</span>`;
   if (s === "valide") return txt(`Validé le ${dateFr(d.valide_le)}`) + `<button class="btn clair" id="rouvrir">Modifier</button><button class="btn jaune" id="envoyer">Envoyer au client</button>`;
   if (s === "envoye") {
@@ -726,6 +741,7 @@ async function envoyerAuClient() {
     if (!c.email) { D.demande.contact = { ...c, email }; await sb.from("demandes").update({ contact: D.demande.contact }).eq("id", D.demande.id); }
     afficherEtat("Devis envoyé à " + data.envoye_a); prevenir();
     rendre();
+    if (window.QGDoli && !D.devis.ref_dolibarr) copierDolibarr(true);
   } catch (e) { afficherEtat("Erreur : " + (e.message || e), true); if (b) { b.disabled = false; b.textContent = "Envoyer au client"; } }
 }
 

@@ -149,6 +149,7 @@ main{padding-top:24px}
 <main id="app"><p class="vide">Chargement…</p></main>
 <dialog id="fiche"><h2 style="margin:0 0 10px">Fiche pré-remplie</h2><p class="meta">Les informations à reporter dans le dossier. Copiez-les en un clic.</p><pre id="fiche-txt"></pre><div class="rangee" style="margin-top:12px"><button class="btn teal" id="fiche-copier">Copier</button><button class="btn" id="fiche-fermer">Fermer</button></div></dialog>
 <script src="calendrier.js"></script>
+<script src="dolibarr.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (() => {
@@ -223,6 +224,31 @@ function nouveau() {
 
 /* ---------- Un chantier ---------- */
 const puissancePanneau = (lib) => { const m = String(lib).match(/(\d{3})\s*(wc|w)\b/i) || String(lib).match(/\b(3\d\d|4\d\d|5\d\d|6\d\d|7\d\d)\b/); return m ? +m[1] : null; };
+// Factures du chantier (créées dans le Dolibarr d'ENR Pose : c'est de la main-d'œuvre)
+async function dessinerFactures(c) {
+  const z = document.getElementById("factures-ch"); if (!z || !window.QGDoli) return;
+  const { data: F } = await sb.from("factures").select("*").eq("chantier_id", c.id).neq("statut", "annulee").order("created_at");
+  const fac = F || [], acompte = fac.find((f) => f.type === "acompte"), solde = fac.find((f) => f.type === "solde");
+  const pct = c.acompte_pct || 30, total = Number(c.devis?.total_ttc) || 0;
+  z.innerHTML = `<h2>💶 Factures ENR Pose</h2>
+    ${fac.length ? `<ul style="list-style:none;margin:0 0 10px;padding:0">${fac.map(QGDoli.ligne).join("")}</ul>` : `<p class="meta">Aucune facture pour ce chantier.${total ? " Devis : " + QGDoli.eur(total) + "." : ""}</p>`}
+    <div class="rangee">${!acompte ? `<button class="btn jaune" id="f-acompte" ${total ? "" : "disabled"}>Facture d'acompte (${pct} % = ${QGDoli.eur(total * pct / 100)})</button>` : ""}
+    ${!solde ? `<button class="btn ${acompte ? "jaune" : ""}" id="f-solde" ${total ? "" : "disabled"}>Facture de solde</button>` : ""}</div>
+    <p class="meta">La facture est créée dans Dolibarr (ENR Pose) avec la référence du chantier, puis envoyée au client par e-mail avec le PDF.</p>`;
+  const creer = async (type, b) => {
+    if (!c.email) return info("Ajoutez d'abord l'e-mail du client (obligatoire pour la facture)", true);
+    if (!confirm(`Créer la facture ${type === "acompte" ? "d'acompte" : "de solde"} pour ${c.client_nom} et l'envoyer à ${c.email} ?`)) return;
+    b.disabled = true; b.textContent = "Création dans Dolibarr…";
+    const r = await QGDoli.appeler(sb, "facture_chantier", { chantier_id: c.id, type, envoyer: true });
+    if (!r.ok) { info(r.erreur, true); b.disabled = false; b.textContent = "Réessayer"; return; }
+    info(r.deja ? "Cette facture existe déjà" : `Facture ${r.facture?.ref || ""} créée${r.envoi?.ok ? " et envoyée au client" : ""}`);
+    if (r.avertissement) alert(r.avertissement);
+    dessinerFactures(c);
+  };
+  document.getElementById("f-acompte")?.addEventListener("click", (e) => creer("acompte", e.target));
+  document.getElementById("f-solde")?.addEventListener("click", (e) => creer("solde", e.target));
+}
+
 async function vueChantier(c) {
   const r = rangEtape(c.etape), V = c.visite || {}, mat = (c.materiel || []).map((m) => ({ ...m })), dem = (c.demarches || []).map((d) => ({ ...d })), photos = [...(c.photos || [])];
   const parRef = new Map(L.stock.map((s) => [s.ref, s]));
@@ -260,8 +286,10 @@ async function vueChantier(c) {
   <section class="carte"><h2>4. Mise en service</h2><p class="meta">Un clic : le matériel sort du stock, la fiche SAV avec son QR code est créée, et le client reçoit son dossier de fin de chantier (matériel, photos, lien SAV).</p>
     <div class="rangee"><label class="ch">Date de mise en service<input type="date" id="ms-date" value="${esc(c.date_mise_en_service || new Date().toISOString().slice(0, 10))}"></label>
     <button class="btn jaune" id="ms-ok">${c.etape === "termine" ? "Renvoyer le dossier au client" : "Terminer le chantier"}</button>${c.installation_id ? `<a class="btn petit" href="sav.html?v=installations">Voir la fiche SAV</a>` : ""}</div>
-    <div class="zone-danger"><button class="btn petit danger" id="suppr">🗑 Supprimer ce chantier</button></div></section>`;
+    <div class="zone-danger"><button class="btn petit danger" id="suppr">🗑 Supprimer ce chantier</button></div></section>
+  <section class="carte" id="factures-ch"><h2>💶 Factures ENR Pose</h2><p class="meta">Chargement…</p></section>`;
 
+  dessinerFactures(c);
   document.getElementById("ret").onclick = () => { ouvert = null; history.replaceState(null, "", location.pathname); rendre(); };
   window.Calendrier && Calendrier.amenager(app);
   const maj = async (champs, msg) => { const { error } = await sb.from("chantiers").update({ ...champs, updated_at: new Date().toISOString() }).eq("id", c.id); if (error) { info("Erreur : " + error.message, true); return false; } Object.assign(c, champs); if (msg) info(msg); return true; };

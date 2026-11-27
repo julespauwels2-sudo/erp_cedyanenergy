@@ -132,6 +132,7 @@ main{padding-top:24px}
 <main id="app"><p class="vide">Chargement…</p></main>
 <script src="calendrier.js"></script>
 <script src="checklist.js"></script>
+<script src="dolibarr.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
@@ -365,7 +366,8 @@ function blocFacturation(s) {
       <div class="rangee" style="margin-top:8px"><button class="btn petit" id="f-piece">+ Pièce</button><button class="btn petit" id="f-autre">+ Autre ligne</button><span style="flex:1"></span><b style="font-size:1.3rem">Total ${eur(total())} TTC</b></div>
       <div class="rangee" style="margin-top:10px"><label class="ch">Où en est le paiement<select id="f-statut">${Object.entries(FSTAT).map(([k, t]) => `<option value="${k}" ${F.statut === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <button class="btn teal petit" id="f-ok">Enregistrer</button><button class="btn petit" id="f-tarifs" title="Tarifs proposés par défaut">⚙ Tarifs par défaut</button></div>
-      <p class="meta">Le montant apparaît dans le rapport d'intervention envoyé au client. La facture officielle se fera dans Dolibarr dès qu'il sera branché.</p>`
+      <p class="meta">Le montant apparaît dans le rapport d'intervention envoyé au client.</p>
+      <div class="rangee" style="margin-top:10px">${s.facture?.ref_facture ? `<span class="meta">✅ Facture ENR Pose <b>${esc(s.facture.ref_facture)}</b> créée dans Dolibarr</span>` : `<button class="btn jaune" id="f-doli">Créer la facture et l'envoyer au client</button>`}</div>`
       : `<p class="meta" style="margin-top:8px">Rien à facturer au client : ce sera indiqué dans son rapport d'intervention.</p><div class="rangee"><button class="btn teal petit" id="f-ok">Enregistrer</button></div>`}`;
     z.querySelectorAll('input[name="pec"]').forEach((r) => (r.onchange = () => { F.prise_en_charge = r.value; dessiner(); }));
     z.querySelectorAll("[data-l]").forEach((el) => (el.onchange = () => { const l = F.lignes[+el.dataset.l]; l[el.dataset.c] = el.dataset.c === "montant" ? Number(String(el.value).replace(",", ".")) || 0 : el.value.trim(); dessiner(); }));
@@ -378,8 +380,18 @@ function blocFacturation(s) {
       L.tarifs = { deplacement: Number(String(d).replace(",", ".")) || 0, intervention: Number(String(iv).replace(",", ".")) || 0 };
       const { error } = await sb.from("reglages").update({ valeur: L.tarifs }).eq("cle", "sav_tarifs"); if (error) return info("Erreur : " + error.message, true); info("Tarifs par défaut enregistrés");
     });
+    document.getElementById("f-doli")?.addEventListener("click", async (e) => {
+      if (!s.email) return info("L'e-mail du client est obligatoire pour la facture", true);
+      if (!s.facture || JSON.stringify(s.facture.lignes) !== JSON.stringify(F.lignes.filter((l) => l.libelle || l.montant))) return info("Cliquez d'abord sur « Enregistrer »", true);
+      if (!confirm(`Créer la facture ENR Pose de ${eur(total())} et l'envoyer à ${s.email} ?`)) return;
+      e.target.disabled = true; e.target.textContent = "Création dans Dolibarr…";
+      const r = await QGDoli.appeler(sb, "facture_sav", { sav_id: s.id, envoyer: true });
+      if (!r.ok) { e.target.disabled = false; e.target.textContent = "Réessayer"; return info(r.erreur, true); }
+      s.facture = { ...s.facture, statut: "facture", ref_facture: r.facture?.ref }; F.statut = "facture"; F.ref_facture = r.facture?.ref;
+      info(`Facture ${r.facture?.ref || ""} créée${r.envoi?.ok ? " et envoyée" : ""}`); dessiner();
+    });
     document.getElementById("f-ok").onclick = async () => {
-      const fac = { prise_en_charge: F.prise_en_charge, lignes: F.prise_en_charge === "payant" ? F.lignes.filter((l) => l.libelle || l.montant) : [], total: total(), statut: F.prise_en_charge === "payant" ? (document.getElementById("f-statut")?.value || "a_facturer") : "paye" };
+      const fac = { prise_en_charge: F.prise_en_charge, lignes: F.prise_en_charge === "payant" ? F.lignes.filter((l) => l.libelle || l.montant) : [], total: total(), statut: F.prise_en_charge === "payant" ? (document.getElementById("f-statut")?.value || "a_facturer") : "paye", ...(F.ref_facture ? { ref_facture: F.ref_facture } : {}) };
       const { error } = await sb.from("sav").update({ facture: fac, updated_at: new Date().toISOString() }).eq("id", s.id);
       if (error) return info("Erreur : " + error.message, true); s.facture = fac; info("Facturation enregistrée");
     };
