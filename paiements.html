@@ -167,7 +167,7 @@ function kpis() {
   const somme = (l) => l.reduce((a, x) => a + (Number(x.reste_a_payer) || 0), 0);
   const k = (t, v, s, c) => `<div class="kpi"><span>${t}</span><b style="color:${c}">${v}</b><small>${s}</small></div>`;
   document.getElementById("kpis").innerHTML = k("En retard", eur(somme(rt)), `${rt.length} facture(s)`, rt.length ? "#c0392b" : "#14551f")
-    + k("À payer (pas encore en retard)", eur(somme(ap) - somme(rt)), `${ap.length - rt.length} facture(s)`, "#14551f")
+    + k("Bientôt à payer", eur(somme(ap) - somme(rt)), `${ap.length - rt.length} facture(s)`, "#14551f")
     + k("Payé ce mois", eur(F.filter((x) => x.statut === "payee" && (x.maj_le || "").slice(0, 7) === new Date().toISOString().slice(0, 7)).reduce((a, x) => a + (Number(x.total_ttc) || 0), 0)), "selon Dolibarr", "#14551f");
 }
 
