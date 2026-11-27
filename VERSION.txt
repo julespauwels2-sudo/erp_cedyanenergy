@@ -1,0 +1,1 @@
+QG Cedyan : version du 27/11/2026 (connexion Dolibarr, Paiements, Ma journée)
