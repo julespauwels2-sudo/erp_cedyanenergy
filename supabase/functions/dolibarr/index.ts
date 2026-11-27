@@ -433,7 +433,8 @@ async function synchroFactures(sb: any, doli: Doli, cfg: Config) {
     }
   }
   // Devis envoyés ou acceptés pas encore recopiés, et statuts signés à reporter
-  const { data: devis } = await sb.from("devis").select("id,statut,dolibarr_statut").in("statut", ["envoye", "accepte", "refuse"]).order("updated_at", { ascending: false }).limit(60);
+  // Rattrapage automatique : seulement les devis envoyés depuis la mise en service (les anciens se copient à la main)
+  const { data: devis } = await sb.from("devis").select("id,statut,dolibarr_statut").in("statut", ["envoye", "accepte", "refuse"]).gte("envoye_le", (cfg as any).recopie_depuis || "2026-11-27").order("updated_at", { ascending: false }).limit(60);
   let recopies = 0; const erreurs: string[] = [];
   for (const d of (devis || []).filter((x: any) => !x.dolibarr_statut || (x.statut === "accepte" && x.dolibarr_statut !== "signe") || (x.statut === "refuse" && x.dolibarr_statut !== "refuse")).slice(0, 10)) {
     try { await envoyerDevis(sb, doli, cfg, d.id); recopies++; } catch (e) { erreurs.push((e as Error).message); }
