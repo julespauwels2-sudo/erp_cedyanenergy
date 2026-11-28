@@ -176,7 +176,7 @@ function listeSav() {
   const actifs = L.sav.filter((s) => s.statut !== "resolu"), auj = actifs.filter((s) => s.creneau && memeJour(s.creneau, now)), avenir = actifs.filter((s) => !auj.includes(s));
   const finis = L.sav.filter((s) => s.statut === "resolu" && s.rapport?.termine_le && new Date(s.rapport.termine_le) > semaine);
   const carte = (s) => `<button class="item ${s.priorite === "urgent" ? "urgent" : ""} ${s.statut === "resolu" ? "fini" : ""}" data-id="${s.id}">${s.creneau ? `<span class="heure">${memeJour(s.creneau, now) ? heure(s.creneau) : jourTxt(s.creneau) + " · " + heure(s.creneau)}</span><br>` : ""}<b>${esc(s.nom || s.installation?.client_nom || "Client")}</b> ${s.priorite === "urgent" ? '<span class="badge urgent">Urgent</span>' : ""}
-    <span class="meta">${esc(s.installation?.commune || s.commune || "")}${MOI.bureau && s.technicien ? " · " + esc(s.technicien) : ""}</span><span class="meta">${esc(s.diagnostic?.resume || s.description.slice(0, 90))}</span></button>`;
+    <span class="meta">${esc(s.installation?.commune || s.commune || "")}${MOI.bureau && s.technicien ? " · " + esc(s.technicien) : ""}</span><span class="meta">${esc(s.diagnostic?.resume || String(s.description || "").slice(0, 90))}</span></button>`;
   app.innerHTML = `<p class="titre-sec">Aujourd'hui</p>${auj.map(carte).join("") || `<p class="vide carte">Aucune intervention aujourd'hui.</p>`}
     ${avenir.length ? `<p class="titre-sec">À venir</p>${avenir.map(carte).join("")}` : ""}${finis.length ? `<p class="titre-sec">Terminées cette semaine</p>${finis.map(carte).join("")}` : ""}`;
   app.querySelectorAll("[data-id]").forEach((b) => (b.onclick = () => { ouvert = b.dataset.id; rendre(); scrollTo(0, 0); }));

@@ -25,10 +25,10 @@
     let dlg = document.getElementById("dlg-notifs");
     if (!dlg) {
       dlg = document.createElement("dialog"); dlg.id = "dlg-notifs";
-      dlg.style.cssText = "border:0;border-radius:22px;padding:22px;width:min(94vw,440px);font:15px/1.45 Inter,system-ui,sans-serif;color:#16241a";
+      dlg.style.cssText = "border:0;border-radius:22px;padding:22px;width:min(94vw,440px);font:15px/1.45 Inter,system-ui,sans-serif;color:#16241a;background:#fff;color-scheme:light";
       document.body.appendChild(dlg);
       const st = document.createElement("style");
-      st.textContent = "#dlg-notifs::backdrop{background:rgba(8,23,13,.6)}#dlg-notifs h2{margin:0 0 6px;font-size:1.3rem}#dlg-notifs p{margin:6px 0;color:#56665b}#dlg-notifs label{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid #dfe7e0;border-radius:14px;margin:6px 0;cursor:pointer}#dlg-notifs input{width:22px;height:22px;accent-color:#0E9C8F;flex:none}#dlg-notifs .bts{display:grid;gap:8px;margin-top:12px}#dlg-notifs button{min-height:48px;border-radius:14px;border:1.5px solid #dfe7e0;background:#fff;font:inherit;font-weight:800;cursor:pointer}#dlg-notifs .pri{background:#0E9C8F;border-color:#0E9C8F;color:#fff}#dlg-notifs .msg{font-weight:700;color:#0b7a70;min-height:1.2em}";
+      st.textContent = "#dlg-notifs::backdrop{background:rgba(8,23,13,.6)}#dlg-notifs,#dlg-notifs *{color-scheme:light}#dlg-notifs h2{margin:0 0 6px;font-size:1.3rem;color:#14551f}#dlg-notifs p{margin:6px 0;color:#56665b}#dlg-notifs label{color:#16241a;background:#fff;display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid #dfe7e0;border-radius:14px;margin:6px 0;cursor:pointer}#dlg-notifs input{width:22px;height:22px;accent-color:#0E9C8F;flex:none}#dlg-notifs .bts{display:grid;gap:8px;margin-top:12px}#dlg-notifs button{min-height:48px;border-radius:14px;border:1.5px solid #dfe7e0;background:#fff;color:#16241a;font:inherit;font-weight:800;cursor:pointer}#dlg-notifs .pri{background:#0E9C8F;border-color:#0E9C8F;color:#fff}#dlg-notifs .msg{font-weight:700;color:#0b7a70;min-height:1.2em}";
       document.head.appendChild(st);
     }
     dlg.innerHTML = `<h2>🔔 Notifications</h2><p>Chargement…</p>`; if (!dlg.open) dlg.showModal();
@@ -57,14 +57,15 @@
             let s = await reg.pushManager.getSubscription();
             if (!s) { const { cle } = await appel(sb, { action: "cle" }); s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(cle) }); }
             await appel(sb, { action: "abonner", abonnement: s.toJSON(), types, appareil: (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "" });
-            msg("✅ C'est activé !"); setTimeout(() => ouvrir(sb), 900);
+            msg("✅ C'est activé !"); setTimeout(() => { dlg.close(); document.dispatchEvent(new CustomEvent("qg-notifs")); }, 1200);
           } catch (e) { msg("Impossible : " + (e.message || e)); }
         };
         const t = document.getElementById("nf-test"); if (t) t.onclick = async () => { try { const r = await appel(sb, { action: "tester" }); msg(r.envoyees ? "Notification envoyée, regardez votre écran." : "Aucun appareil actif trouvé."); } catch (e) { msg(e.message); } };
-        const o = document.getElementById("nf-off"); if (o) o.onclick = async () => { const s = await abonnementActuel(); if (s) { try { await appel(sb, { action: "desabonner", endpoint: s.endpoint }); } catch {} await s.unsubscribe(); } ouvrir(sb); };
+        const o = document.getElementById("nf-off"); if (o) o.onclick = async () => { const s = await abonnementActuel(); if (s) { try { await appel(sb, { action: "desabonner", endpoint: s.endpoint }); } catch {} await s.unsubscribe(); } document.dispatchEvent(new CustomEvent("qg-notifs")); ouvrir(sb); };
       }
     }
     const f = document.getElementById("nf-fermer"); if (f) f.onclick = () => dlg.close();
   }
-  window.QGNotifs = { ouvrir };
+  async function actives() { try { return !!(await abonnementActuel()) && Notification.permission === "granted"; } catch { return false; } }
+  window.QGNotifs = { ouvrir, actives };
 })();

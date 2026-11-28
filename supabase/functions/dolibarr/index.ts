@@ -109,8 +109,23 @@ async function etat(sb: any, cfg: Config) {
   const st = await doli.get("status");
   const duree = Date.now() - t0;
   // Module multi-société : on repère les entités par leur nom
-  let entites: any[] = [];
-  try { entites = await doli.liste("multicompany?limit=50"); } catch { entites = []; }
+  let entites: any[] = [], diag = "";
+  try { entites = await doli.liste("multicompany?limit=50"); } catch (e) { diag = (e as Error).message; entites = []; }
+  // Repli : si la liste n'est pas exposée par l'API, on interroge chaque entité (1 à 6) par son en-tête
+  if (!Array.isArray(entites) || entites.length < 2) {
+    const trouvees: any[] = [];
+    for (let n = 1; n <= 6; n++) {
+      try {
+        const r = await fetch(`${url}/setup/company`, { headers: { DOLAPIKEY: cle, DOLAPIENTITY: String(n), Accept: "application/json" }, signal: AbortSignal.timeout(10000) });
+        if (!r.ok) { if (n === 1) diag += ` | setup/company ${r.status}`; continue; }
+        const j = await r.json();
+        const nom = j?.name || j?.nom || "";
+        if (nom && !trouvees.some((x) => x.label === nom)) trouvees.push({ id: n, label: nom });
+      } catch { /* entité absente */ }
+    }
+    if (trouvees.length > 1) entites = trouvees;
+    else diag += ` | entités vues : ${trouvees.map((x) => x.id + "=" + x.label).join(", ") || "aucune"}`;
+  }
   if (Array.isArray(entites) && entites.length > 1) {
     const nom = (x: any) => String(x.label || x.name || "").toUpperCase();
     const ced = entites.find((x) => nom(x).includes("CEDYAN"));
@@ -121,7 +136,7 @@ async function etat(sb: any, cfg: Config) {
   await journal(sb, "etat", true, `Dolibarr ${st?.success?.dolibarr_version || "?"} en ${duree} ms`);
   return {
     ok: true, connecte: true, version: st?.success?.dolibarr_version || null, duree_ms: duree, lent: duree > 4000,
-    entites: (Array.isArray(entites) ? entites : []).map((x: any) => ({ id: +x.id, nom: x.label || x.name })), config: cfg,
+    entites: (Array.isArray(entites) ? entites : []).map((x: any) => ({ id: +x.id, nom: x.label || x.name })), config: cfg, diag: diag || undefined,
   };
 }
 

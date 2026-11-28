@@ -53,6 +53,7 @@ button[disabled]{opacity:.45;cursor:not-allowed}
 .xpbar{width:110px;height:8px;border-radius:8px;background:var(--surface-2);overflow:hidden}
 .xpbar i{display:block;height:100%;width:0;background:var(--sun);border-radius:8px;transition:width .5s}
 .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.chip[hidden]{display:none!important}
 .chip{background:var(--surface);border:0;padding:11px 15px;border-radius:14px;box-shadow:var(--shadow);font-weight:600;font-size:14px}
 .chip b{background:var(--surface-2);padding:2px 8px;border-radius:8px;margin-left:4px}
 #btnCyclone[aria-pressed="true"]{background:#B91C1C;color:#fff}
@@ -293,7 +294,6 @@ canvas{touch-action:none}
     <a class="chip" href="terrain.html">Équipe terrain</a>
     <button class="chip" id="btnNotifs" type="button">🔔 Notifications</button>
     <button class="chip" id="btnMissions" aria-expanded="true" aria-controls="missions">Missions du jour <b id="mcount">0/4</b></button>
-    <button class="chip" id="btnCyclone" aria-pressed="false">Alerte cyclone</button>
     <button class="chip" id="btnSortir">Quitter</button>
   </div>
 </header>
@@ -305,7 +305,6 @@ canvas{touch-action:none}
 
 <section id="journee" role="dialog" aria-modal="true" aria-labelledby="j-titre" hidden><div class="j-carte"><h2 id="j-titre">Bonjour</h2><p class="j-date" id="j-date"></p><div id="j-liste"></div>
   <div class="j-bas"><button class="j-magasin" id="j-fermer" type="button">🏪 Voir mon magasin</button><a class="j-sec" href="devis.html?nouveau">＋ Faire un devis</a></div></div></section>
-<div id="cycloneBanner" role="status" hidden>Vigilance cyclonique : chantiers suspendus, stock à sécuriser.</div>
 <div id="labels"></div>
 <button class="chip" id="recentrer" hidden aria-label="Revenir à la vue d'ensemble">⤾ Vue d'ensemble</button>
 <nav class="nav-bas" aria-label="Accès rapide">
@@ -1046,15 +1045,6 @@ const menuAct=document.getElementById('menu-actions'), bMenu=document.getElement
 bMenu.addEventListener('click',(e)=>{ e.stopPropagation(); const o=menuAct.classList.toggle('ouvert'); bMenu.setAttribute('aria-expanded',String(o)); });
 document.addEventListener('click',(e)=>{ if(menuAct.classList.contains('ouvert') && !menuAct.contains(e.target) && e.target!==bMenu){ menuAct.classList.remove('ouvert'); bMenu.setAttribute('aria-expanded','false'); } });
 
-/* Alerte cyclone */
-const cBtn=document.getElementById('btnCyclone'), banner=document.getElementById('cycloneBanner');
-cBtn.addEventListener('click',()=>{
-  S.cyclone=!S.cyclone; cBtn.setAttribute('aria-pressed',String(S.cyclone));
-  document.body.classList.toggle('cyclone',S.cyclone); banner.hidden=!S.cyclone; rain.visible=S.cyclone && !REDUCED;
-  sun.intensity=S.cyclone?.3:.95; hemi.intensity=S.cyclone?.5:.75; hemi.color.setHex(S.cyclone?0x9AA6B8:0xEAF4FF);
-  if(S.open) render();
-});
-
 const hint=document.getElementById('hint'); let hintGone=false;
 function hideHint(){ if(!hintGone){ hintGone=true; hint.classList.add('gone'); setTimeout(()=>hint.remove(),500); } }
 
@@ -1100,6 +1090,9 @@ document.getElementById('co-lien').addEventListener('click',async()=>{
   msg.textContent='Si cette adresse a accès, un lien de connexion vient de partir.';
 });
 document.getElementById('btnNotifs').addEventListener('click',()=>{ menuAct.classList.remove('ouvert'); window.QGNotifs && QGNotifs.ouvrir(sb); });
+/* Une fois les notifications activées sur l'appareil, le bouton disparaît */
+async function majBtnNotifs(){ const b=document.getElementById('btnNotifs'); b.hidden=!!(window.QGNotifs && await QGNotifs.actives()); }
+document.addEventListener('qg-notifs',majBtnNotifs);
 document.getElementById('btnSortir').addEventListener('click',async()=>{ await sb.auth.signOut(); location.reload(); });
 
 /* ---- Ma journée : ce que Yann doit faire, en gros boutons, chaque matin ---- */
@@ -1145,7 +1138,7 @@ async function demarrer(){
   if(window.QGMotDePasse) QGMotDePasse.siBesoin(sb);
   document.querySelector('.who h1').textContent='QG de '+(eq.nom||'Yann').split(' ')[0];
   try{ await charger(); }catch(err){ toast('Oups','Données indisponibles : '+(err.message||err),'warn'); }
-  hud(); refresh(); journee(false);
+  hud(); refresh(); journee(false); majBtnNotifs();
   setInterval(async()=>{ if(document.hidden) return; try{ await charger(); refresh(); if(S.open){ const y=panel.scrollTop; render(); panel.scrollTop=y; } }catch{} },60000);
 }
 sb.auth.onAuthStateChange((ev)=>{ if(ev==='SIGNED_IN' && !S.moi) demarrer(); });
