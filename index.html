@@ -247,6 +247,7 @@ canvas{touch-action:none}
 }
 @media (prefers-reduced-motion: reduce){ *{transition:none!important;animation:none!important} }
 /* ---- Ma journée : l'écran simple du matin ---- */
+#journee[hidden]{display:none!important}
 #journee{position:fixed;inset:0;z-index:60;background:rgba(8,23,13,.72);display:flex;align-items:flex-start;justify-content:center;padding:max(18px,env(safe-area-inset-top)) 14px 18px;overflow-y:auto}
 #journee .j-carte{background:#fff;color:#16241a;border-radius:24px;max-width:620px;width:100%;padding:24px 22px;box-shadow:0 30px 60px -20px rgba(0,0,0,.6);font-size:17px}
 #journee h2{margin:0;font-size:1.7rem;font-weight:900;letter-spacing:-.02em;color:#14551f}
@@ -1132,6 +1133,7 @@ function journee(forcer){
   z.hidden=false; document.getElementById('j-fermer').focus();
 }
 document.getElementById('j-fermer').onclick=()=>{ document.getElementById('journee').hidden=true; };
+document.getElementById('journee').addEventListener('click',(e)=>{ if(e.target.id==='journee') e.currentTarget.hidden=true; });
 document.getElementById('btnJournee').onclick=()=>journee(true);
 document.addEventListener('keydown',(e)=>{ if(e.key==='Escape') document.getElementById('journee').hidden=true; });
 async function demarrer(){
