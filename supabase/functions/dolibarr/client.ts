@@ -87,7 +87,9 @@ export function client(cfg: Config) {
       // Dolibarr répond aussi 401 quand l'utilisateur API n'a pas la permission dans la société visée
       if (r.status === 401) throw new ErreurDoli(401, `Dolibarr refuse l'accès (401) pour ${chemin.split("?")[0]} chez ${e === "enr" ? "ENR Pose" : "Cedyan"} : vérifiez les permissions de l'utilisateur API dans cette société (ou la clé, si elle a été régénérée).`);
       if (r.status === 403) throw new ErreurDoli(403, "L'utilisateur API Dolibarr n'a pas le droit de faire ça (403) : " + msg);
-      throw new ErreurDoli(r.status, `Dolibarr ${r.status} : ${msg}`);
+      // Détail renvoyé par Dolibarr (raison précise d'un refus), sans jamais inclure la clé
+      const detail = j && typeof j === "object" ? JSON.stringify(j.error?.errors ?? j.debug?.message ?? j.errors ?? "").slice(0, 300) : "";
+      throw new ErreurDoli(r.status, `Dolibarr ${r.status} : ${msg}${detail && detail !== '""' ? " — " + detail : ""}`);
     }
     return j;
   }

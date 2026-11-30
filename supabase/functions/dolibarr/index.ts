@@ -21,7 +21,7 @@ import { cors } from "./cors.ts";
 import { client, DEFAUT, ErreurDoli, filtre, jour, ts, acces, type Config, type Doli, type Entite } from "./client.ts";
 import { identite, gabarit, envoyerEmail, esc, euro, dateFr } from "./courrier.ts";
 
-const ACTIONS_ROBOT = new Set(["synchro_stock", "synchro_factures", "etat"]);
+const ACTIONS_ROBOT = new Set(["synchro_stock", "synchro_factures", "etat", "test_brouillon"]);
 // Une ligne sans produit du catalogue qui parle de pose, d'intervention ou de déplacement = main-d'œuvre
 const MAIN_OEUVRE = /pose|install|main.d|d[ée]placement|intervention|mise en service|raccordement|diagnostic|forfait|heure/i;
 const estMainOeuvre = (l: any) => !l.produit_id && MAIN_OEUVRE.test(String(l.libelle || ""));
@@ -63,6 +63,7 @@ Deno.serve(async (req) => {
       case "facture_sav": res = await factureSav(sb, doli, cfg, String(p.sav_id || ""), !!p.envoyer); break;
       case "synchro_factures": res = await synchroFactures(sb, doli, cfg); break;
       case "relancer_facture": res = await relancerFacture(sb, String(p.facture_id || "")); break;
+      case "test_brouillon": res = await testBrouillon(doli, cfg, p.entite === "cedyan" ? "cedyan" : "enr"); break;
       default: return rep({ erreur: "Action inconnue" }, 400);
     }
     await journal(sb, p.action, true, `${qui} : ${JSON.stringify(res).slice(0, 400)}`);
@@ -245,14 +246,26 @@ async function tiers(sb: any, doli: Doli, e: Entite, c: Contact): Promise<number
   if (trouves.length) id = +trouves[0].id;
   else {
     const nom = (c.entreprise || c.nom || email).trim().slice(0, 120);
-    id = +(await doli.post("thirdparties", {
+    id = await creerTiers(doli, e, {
       name: nom, name_alias: c.entreprise && c.nom ? c.nom : undefined, email, phone: c.telephone || undefined,
-      address: c.adresse || undefined, town: c.commune || undefined, client: 1, code_client: "-1",
+      address: c.adresse || undefined, town: c.commune || undefined, client: 1,
       idprof1: c.siren || undefined, note_private: "Fiche créée automatiquement par le QG.",
-    }, e));
+    });
   }
   await lier(sb, "tiers", email, e, id);
   return id;
+}
+
+// Création d'une fiche client : code client automatique si la numérotation le permet, sinon sans code,
+// et en dernier recours avec le pays (France) renseigné. Chaque essai échoue sans rien créer.
+async function creerTiers(doli: Doli, e: Entite, fiche: Record<string, unknown>): Promise<number> {
+  const essais = [{ code_client: "-1" }, {}, { country_id: 1 }, { code_client: "-1", country_id: 1 }];
+  let derniere: unknown = null;
+  for (const plus of essais) {
+    try { return +(await doli.post("thirdparties", { ...fiche, ...plus }, e)); }
+    catch (err) { derniere = err; if (!(err instanceof ErreurDoli) || err.statut !== 500) throw err; }
+  }
+  throw derniere;
 }
 
 /* ------------------------------------------------------------------ devis */
@@ -479,4 +492,24 @@ async function relancerFacture(sb: any, factureId: string) {
   const r = await envoyerEmail(id, { a: f.email, sujet: `Rappel : facture ${f.ref}`, html });
   if (r.ok) await sb.from("factures").update({ relance_le: new Date().toISOString(), relances: (f.relances || 0) + 1 }).eq("id", f.id);
   return { ok: r.ok, detail: r.detail };
+}
+
+/* ------------------------------------------------------------------ test sans risque */
+// Crée 1 fiche client TEST et 1 devis BROUILLON (jamais validé : pas de numéro définitif).
+// Rien n'est enregistré côté QG, pour que la fiche puisse être effacée dans Dolibarr sans laisser de lien.
+async function testBrouillon(doli: Doli, cfg: Config, e: Entite) {
+  const email = "test-qg@cedyan-energy.net";
+  const trouves = await doli.liste(`thirdparties?limit=1&sqlfilters=${filtre("t.email", email)}`, e);
+  const socid = trouves.length ? +trouves[0].id : await creerTiers(doli, e, {
+    name: "TEST QG - à supprimer", email, client: 1,
+    note_private: "Fiche de test créée par le QG le " + new Date().toLocaleDateString("fr-FR") + ". Peut être supprimée.",
+  });
+  const id = +(await doli.post("proposals", { socid, date: ts(), ref_client: "TEST-QG", duree_validite: 15, note_private: "Devis de TEST créé par le QG, laissé en brouillon. Peut être supprimé." }, e));
+  await ajouterLigne(null, doli, `proposals/${id}/lines`, e, cfg, { libelle: "TEST - Panneau 500 Wc (matériel)", quantite: 2, prix_unitaire: 210, main_oeuvre: false });
+  await ajouterLigne(null, doli, `proposals/${id}/lines`, e, cfg, { libelle: "TEST - Pose et mise en service (main-d'œuvre)", quantite: 1, prix_unitaire: 500, main_oeuvre: true });
+  const prop = await doli.get(`proposals/${id}`, e);
+  return {
+    entite: e, tiers_id: socid, tiers_existant: trouves.length > 0, devis_id: id, ref: prop.ref, statut: prop.statut ?? prop.status, total_ttc: prop.total_ttc,
+    lignes: (prop.lines || []).map((l: any) => ({ libelle: l.desc, tva: l.tva_tx, ttc: l.total_ttc })),
+  };
 }
