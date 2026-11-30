@@ -33,11 +33,12 @@ export class ErreurDoli extends Error {
 
 // GARDE-FOU : le QG ne peut JAMAIS supprimer ni modifier une fiche existante dans Dolibarr.
 // Seules ces créations sont permises (nouveaux tiers, devis, factures, mouvements de stock, PDF).
+// NB Dolibarr 18 : une ligne de devis s'ajoute par « proposals/{id}/line » (« /lines » attend un tableau).
 const ECRITURES_PERMISES: [string, RegExp][] = [
   ["POST", /^stockmovements$/],
   ["POST", /^thirdparties$/],
   ["POST", /^proposals$/],
-  ["POST", /^proposals\/\d+\/(lines|validate|close)$/],
+  ["POST", /^proposals\/\d+\/(line|validate|close)$/],
   ["POST", /^invoices$/],
   ["POST", /^invoices\/\d+\/(lines|validate|markAsCreditAvailable)$/],
   ["POST", /^invoices\/\d+\/usediscount\/\d+$/],

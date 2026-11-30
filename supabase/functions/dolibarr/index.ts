@@ -21,7 +21,7 @@ import { cors } from "./cors.ts";
 import { client, DEFAUT, ErreurDoli, filtre, jour, ts, acces, type Config, type Doli, type Entite } from "./client.ts";
 import { identite, gabarit, envoyerEmail, esc, euro, dateFr } from "./courrier.ts";
 
-const ACTIONS_ROBOT = new Set(["synchro_stock", "synchro_factures", "etat", "test_brouillon"]);
+const ACTIONS_ROBOT = new Set(["synchro_stock", "synchro_factures", "etat", "test_brouillon", "lire_test"]);
 // Une ligne sans produit du catalogue qui parle de pose, d'intervention ou de déplacement = main-d'œuvre
 const MAIN_OEUVRE = /pose|install|main.d|d[ée]placement|intervention|mise en service|raccordement|diagnostic|forfait|heure/i;
 const estMainOeuvre = (l: any) => !l.produit_id && MAIN_OEUVRE.test(String(l.libelle || ""));
@@ -63,7 +63,8 @@ Deno.serve(async (req) => {
       case "facture_sav": res = await factureSav(sb, doli, cfg, String(p.sav_id || ""), !!p.envoyer); break;
       case "synchro_factures": res = await synchroFactures(sb, doli, cfg); break;
       case "relancer_facture": res = await relancerFacture(sb, String(p.facture_id || "")); break;
-      case "test_brouillon": res = await testBrouillon(doli, cfg, p.entite === "cedyan" ? "cedyan" : "enr"); break;
+      case "test_brouillon": res = await testBrouillon(doli, cfg, p.entite === "cedyan" ? "cedyan" : "enr", Number(p.devis_id) || 0); break;
+      case "lire_test": res = await lireTest(doli, p.entite === "cedyan" ? "cedyan" : "enr", Number(p.devis_id) || 0); break;
       default: return rep({ erreur: "Action inconnue" }, 400);
     }
     await journal(sb, p.action, true, `${qui} : ${JSON.stringify(res).slice(0, 400)}`);
@@ -256,17 +257,43 @@ async function tiers(sb: any, doli: Doli, e: Entite, c: Contact): Promise<number
   return id;
 }
 
-// Création d'une fiche client : code client automatique si la numérotation le permet, sinon sans code,
-// et en dernier recours avec le pays (France) renseigné. Chaque essai échoue sans rien créer.
+// Création d'une fiche client. « Prospect / Client » et « Fournisseur » sont obligatoires chez ENR Pose
+// (client = 1, fournisseur = 0). Le code client aussi : si Dolibarr ne le numérote pas tout seul,
+// le QG prend le suivant dans le format déjà utilisé (lu en lecture seule), après avoir vérifié qu'il est libre.
 async function creerTiers(doli: Doli, e: Entite, fiche: Record<string, unknown>): Promise<number> {
-  const essais = [{ code_client: "-1" }, {}, { country_id: 1 }, { code_client: "-1", country_id: 1 }];
+  const base = { client: 1, prospect: 0, fournisseur: 0, ...fiche };
+  try { return +(await doli.post("thirdparties", { ...base, code_client: "-1" }, e)); }
+  catch (err) { if (!(err instanceof ErreurDoli) || err.statut !== 500) throw err; }
   let derniere: unknown = null;
-  for (const plus of essais) {
-    // « Prospect / Client » et « Fournisseur » sont obligatoires chez ENR Pose : client = 1, fournisseur = 0
-    try { return +(await doli.post("thirdparties", { client: 1, prospect: 0, fournisseur: 0, ...fiche, ...plus }, e)); }
+  for (let essai = 0; essai < 3; essai++) {
+    const code = await prochainCodeClient(doli, e, essai);
+    try { return +(await doli.post("thirdparties", { ...base, code_client: code }, e)); }
     catch (err) { derniere = err; if (!(err instanceof ErreurDoli) || err.statut !== 500) throw err; }
   }
   throw derniere;
+}
+
+async function codeLibre(doli: Doli, e: Entite, code: string) {
+  return (await doli.liste(`thirdparties?limit=1&sqlfilters=${filtre("t.code_client", code)}`, e)).length === 0;
+}
+
+async function prochainCodeClient(doli: Doli, e: Entite, decalage = 0): Promise<string> {
+  const l = await doli.liste("thirdparties?limit=200&sortfield=t.rowid&sortorder=DESC", e);
+  const codes = l.map((t: any) => String(t.code_client || "")).filter((c: string) => /^[\w.\-]{1,40}$/.test(c) && /\d+$/.test(c));
+  // Format le plus courant parmi les derniers clients : préfixe + numéro
+  const parPrefixe = new Map<string, { n: number; max: number; larg: number }>();
+  for (const c of codes) {
+    const m = c.match(/^(.*?)(\d+)$/)!;
+    const v = parPrefixe.get(m[1]) || { n: 0, max: 0, larg: m[2].length };
+    v.n++; v.max = Math.max(v.max, Number(m[2])); v.larg = Math.max(v.larg, m[2].length);
+    parPrefixe.set(m[1], v);
+  }
+  const [prefixe, info] = [...parPrefixe.entries()].sort((a, b) => b[1].n - a[1].n)[0] || ["QG", { n: 0, max: 0, larg: 5 }];
+  for (let k = 1 + decalage; k < 40 + decalage; k++) {
+    const code = prefixe + String(info.max + k).padStart(info.larg, "0");
+    if (await codeLibre(doli, e, code)) return code;
+  }
+  throw new ErreurDoli(0, "Impossible de trouver un code client libre chez " + (e === "enr" ? "ENR Pose" : "Cedyan"));
 }
 
 /* ------------------------------------------------------------------ devis */
@@ -287,7 +314,7 @@ async function envoyerDevis(sb: any, doli: Doli, cfg: Config, devisId: string) {
     socid, date: ts(d.valide_le || d.created_at), ref_client: d.numero, duree_validite: validite,
     note_private: `Devis ${d.numero} du QG (${d.grille === "pro" ? "grille pro" : "grille publique"}). Prix TTC finaux.`,
   }, e));
-  for (const l of lignes || []) await ajouterLigne(sb, doli, `proposals/${id}/lines`, e, cfg, l);
+  for (const l of lignes || []) await ajouterLigne(sb, doli, `proposals/${id}/line`, e, cfg, l);
   await doli.post(`proposals/${id}/validate`, { notrigger: 0 }, e);
   const prop = await doli.get(`proposals/${id}`, e);
   await lier(sb, "devis", d.id, e, id, prop.ref);
@@ -498,19 +525,39 @@ async function relancerFacture(sb: any, factureId: string) {
 /* ------------------------------------------------------------------ test sans risque */
 // Crée 1 fiche client TEST et 1 devis BROUILLON (jamais validé : pas de numéro définitif).
 // Rien n'est enregistré côté QG, pour que la fiche puisse être effacée dans Dolibarr sans laisser de lien.
-async function testBrouillon(doli: Doli, cfg: Config, e: Entite) {
+async function testBrouillon(doli: Doli, cfg: Config, e: Entite, devisExistant = 0) {
   const email = "test-qg@cedyan-energy.net";
   const trouves = await doli.liste(`thirdparties?limit=1&sqlfilters=${filtre("t.email", email)}`, e);
   const socid = trouves.length ? +trouves[0].id : await creerTiers(doli, e, {
     name: "TEST QG - à supprimer", email, client: 1,
     note_private: "Fiche de test créée par le QG le " + new Date().toLocaleDateString("fr-FR") + ". Peut être supprimée.",
   });
-  const id = +(await doli.post("proposals", { socid, date: ts(), ref_client: "TEST-QG", duree_validite: 15, note_private: "Devis de TEST créé par le QG, laissé en brouillon. Peut être supprimé." }, e));
-  await ajouterLigne(null, doli, `proposals/${id}/lines`, e, cfg, { libelle: "TEST - Panneau 500 Wc (matériel)", quantite: 2, prix_unitaire: 210, main_oeuvre: false });
-  await ajouterLigne(null, doli, `proposals/${id}/lines`, e, cfg, { libelle: "TEST - Pose et mise en service (main-d'œuvre)", quantite: 1, prix_unitaire: 500, main_oeuvre: true });
+  let id: number;
+  if (devisExistant) {
+    // On complète le devis TEST déjà créé (jamais un vrai devis : réf. client TEST-QG et brouillon obligatoires)
+    const ex = await doli.get(`proposals/${devisExistant}`, e);
+    if (ex.ref_client !== "TEST-QG" || String(ex.statut ?? ex.status) !== "0" || +ex.socid !== socid) throw new Error("Ce devis n'est pas le devis de test en brouillon.");
+    id = devisExistant;
+  } else id = +(await doli.post("proposals", { socid, date: ts(), ref_client: "TEST-QG", duree_validite: 15, note_private: "Devis de TEST créé par le QG, laissé en brouillon. Peut être supprimé." }, e));
+  await ajouterLigne(null, doli, `proposals/${id}/line`, e, cfg, { libelle: "TEST - Panneau 500 Wc (matériel)", quantite: 2, prix_unitaire: 210, main_oeuvre: false });
+  await ajouterLigne(null, doli, `proposals/${id}/line`, e, cfg, { libelle: "TEST - Pose et mise en service (main-d'œuvre)", quantite: 1, prix_unitaire: 500, main_oeuvre: true });
   const prop = await doli.get(`proposals/${id}`, e);
+  const tiersFiche = await doli.get(`thirdparties/${socid}`, e).catch(() => ({}));
   return {
-    entite: e, tiers_id: socid, tiers_existant: trouves.length > 0, devis_id: id, ref: prop.ref, statut: prop.statut ?? prop.status, total_ttc: prop.total_ttc,
-    lignes: (prop.lines || []).map((l: any) => ({ libelle: l.desc, tva: l.tva_tx, ttc: l.total_ttc })),
+    entite: e, tiers_id: socid, code_client: tiersFiche.code_client, tiers_existant: trouves.length > 0, devis_id: id, ref: prop.ref, statut: prop.statut ?? prop.status, total_ttc: prop.total_ttc,
+    lignes: (prop.lines || []).filter((l: any) => l.desc).map((l: any) => ({ libelle: l.desc, tva: l.tva_tx, ttc: l.total_ttc })),
+  };
+}
+
+// Lecture seule : relit un devis de TEST (ref_client TEST-QG uniquement) pour vérifier ses lignes.
+async function lireTest(doli: Doli, e: Entite, id: number) {
+  const prop = await doli.get(`proposals/${id}`, e);
+  if (prop.ref_client !== "TEST-QG") throw new Error("Ce devis n'est pas un devis de test.");
+  const lignes = await doli.get(`proposals/${id}/lines`, e).catch(() => []);
+  return {
+    ref: prop.ref, statut: prop.statut ?? prop.status, total_ht: prop.total_ht, total_tva: prop.total_tva, total_ttc: prop.total_ttc,
+    nb_lines: (prop.lines || []).length,
+    lignes: (Array.isArray(lignes) ? lignes : []).map((l: any) => ({ id: l.id ?? l.rowid, desc: l.desc ?? l.description ?? l.libelle, qty: l.qty, subprice: l.subprice, tva: l.tva_tx, ht: l.total_ht, ttc: l.total_ttc, type: l.product_type })),
+    cles_ligne: Object.keys((Array.isArray(lignes) && lignes[0]) || {}).slice(0, 60),
   };
 }
