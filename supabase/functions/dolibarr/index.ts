@@ -262,7 +262,8 @@ async function creerTiers(doli: Doli, e: Entite, fiche: Record<string, unknown>)
   const essais = [{ code_client: "-1" }, {}, { country_id: 1 }, { code_client: "-1", country_id: 1 }];
   let derniere: unknown = null;
   for (const plus of essais) {
-    try { return +(await doli.post("thirdparties", { ...fiche, ...plus }, e)); }
+    // « Prospect / Client » et « Fournisseur » sont obligatoires chez ENR Pose : client = 1, fournisseur = 0
+    try { return +(await doli.post("thirdparties", { client: 1, prospect: 0, fournisseur: 0, ...fiche, ...plus }, e)); }
     catch (err) { derniere = err; if (!(err instanceof ErreurDoli) || err.statut !== 500) throw err; }
   }
   throw derniere;
