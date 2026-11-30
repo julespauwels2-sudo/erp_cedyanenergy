@@ -63,7 +63,8 @@ export function client(cfg: Config) {
     if (r.status === 404 && liste) return [];          // Dolibarr répond 404 quand une liste est vide
     if (!r.ok) {
       const msg = j?.error?.message || (typeof j === "string" ? j.slice(0, 200) : "") || r.statusText;
-      if (r.status === 401) throw new ErreurDoli(401, "Clé Dolibarr refusée (401) : elle a peut-être été régénérée. Mettez la nouvelle dans les secrets Supabase.");
+      // Dolibarr répond aussi 401 quand l'utilisateur API n'a pas la permission dans la société visée
+      if (r.status === 401) throw new ErreurDoli(401, `Dolibarr refuse l'accès (401) pour ${chemin.split("?")[0]} chez ${e === "enr" ? "ENR Pose" : "Cedyan"} : vérifiez les permissions de l'utilisateur API dans cette société (ou la clé, si elle a été régénérée).`);
       if (r.status === 403) throw new ErreurDoli(403, "L'utilisateur API Dolibarr n'a pas le droit de faire ça (403) : " + msg);
       throw new ErreurDoli(r.status, `Dolibarr ${r.status} : ${msg}`);
     }
