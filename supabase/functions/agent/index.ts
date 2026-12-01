@@ -21,7 +21,7 @@ function egal(a: string, b: string) {
   return r === 0;
 }
 
-const MESSAGE_INCONNU = "Bonjour, ici Cedyan Energy. Pour un devis ou un SAV, appelez le 0590 32 15 20 ou passez par cedyan-energy.net. Merci !";
+const MESSAGE_INCONNU = "Bonjour, ici Cedyan Energy. Ce WhatsApp ne prend pas encore les demandes : pour un devis ou un SAV, appelez-nous au 0590 32 15 20 ou passez par cedyan-energy.net. Merci !";
 
 function consigne(demandeur: string, simulation: boolean) {
   const auj = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "America/Guadeloupe" });
