@@ -2,10 +2,13 @@
 // Règles : 1re relance à J+3, 2e à J+7, tâche « à appeler » pour Yann à J+14, rappel 3 jours avant la fin de validité,
 // devis expiré le lendemain de sa date limite. Tout s'arrête dès que le client accepte, refuse, ou que Yann stoppe les relances.
 // Un seul e-mail par devis et par jour, jamais le week-end.
+// Déc. 2026 (règle de Jules) : RIEN ne part tout seul. Le robot PROPOSE la relance (tâche « à valider » dans le QG
+// + notification à Yann) ; l'e-mail ne part que quand Yann clique « Envoyer » (action envoyer_relance).
 // Déc. 2026 : la fonction lance aussi le suivi des DEMANDES (fonction « suivi ») et met dans le récap
 // les clients à rappeler aujourd'hui (tâches de l'agenda liées à une demande).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { envoyerEmail, gabarit, bouton, esc, euro, dateFr, site } from "./courrier.ts";
+import { cors } from "./cors.ts";
 
 // deno-lint-ignore no-explicit-any
 type Any = any;
@@ -36,21 +39,71 @@ function resumeProduits(lignes: Any[]) {
   return tete.join(" et ") + (reste > 0 ? `, et ${reste} autre${reste > 1 ? "s" : ""} produit${reste > 1 ? "s" : ""}` : "");
 }
 
-Deno.serve(async (req) => {
-  if (req.method !== "POST") return new Response("Méthode non autorisée", { status: 405 });
-  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-  const { data: ok } = await sb.rpc("verifier_cle_cron", { cle: req.headers.get("x-cle-cron") || "" });
-  if (ok !== true) return new Response("Accès refusé", { status: 403 });
 
+// Construit l'e-mail de relance d'un devis (r1, r2 ou r3)
+async function mailRelanceDevis(sb: Any, d: Any, quoi: "r1" | "r2" | "r3", R: typeof DEFAUTS) {
+  const c = d.demande?.contact || {};
+  const dem = d.demande || {};
+  const { data: lignes } = await sb.from("devis_lignes").select("libelle,quantite,prix_unitaire").eq("devis_id", d.id);
+  const liv = dem.livraison || {};
+  const recup = liv.mode === "retrait" ? ", prêt à être retiré à notre magasin de Baie-Mahault" : liv.mode === "livraison" ? `, et nous organisons la livraison${liv.commune ? " à " + liv.commune : ""}` : "";
+  const vars: Record<string, string> = {
+    nom: c.nom || "", numero: d.numero || "", total: euro(d.total_ttc), date: dateFr(d.valide_jusqu), date_envoi: dateFr(d.envoye_le),
+    produits: resumeProduits(lignes || []), projet: dem.profil === "pro" ? "chantier" : "projet", recup, signature: R.signature,
+  };
+  const remplir = (t: string) => String(t || "").replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
+  const cleTexte = quoi === "r1" ? (d.vu_le ? "r1_texte_vu" : "r1_texte_non_vu") : quoi + "_texte";
+  const sujet = remplir((R as Any)[quoi + "_sujet"]);
+  const lien = `${site()}/accepter.html?t=${d.jeton_acceptation}`;
+  const html = gabarit(esc(sujet), `<p>Bonjour${c.nom ? " " + esc(c.nom) : ""},</p><p>${esc(remplir((R as Any)[cleTexte]))}</p>${bouton(lien, "Voir et accepter mon devis")}<p>Une question ? Répondez simplement à cet e-mail ou appelez-nous au 0590 32 15 20.</p><p>Bien à vous,<br>${esc(R.signature)}</p>`);
+  return { sujet, html };
+}
+
+Deno.serve(async (req) => {
+  const CORS = cors(req);
+  const rep = (corps: unknown, statut = 200) => new Response(JSON.stringify(corps), { status: statut, headers: { ...CORS, "Content-Type": "application/json" } });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") return rep({ erreur: "Méthode non autorisée" }, 405);
+  const url = Deno.env.get("SUPABASE_URL")!;
+  const sb = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const { data: regl } = await sb.from("reglages").select("valeur").eq("cle", "relances").maybeSingle();
   const R = { ...DEFAUTS, ...((regl?.valeur as Record<string, unknown>) || {}) } as typeof DEFAUTS;
-  if (!R.actif) return Response.json({ ok: true, inactif: true });
+
+  // ---------- Yann valide (ou écarte) une relance proposée ----------
+  const cle = req.headers.get("x-cle-cron");
+  if (!cle) {
+    const utilisateur = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("authorization") || "" } } });
+    const { data: eq } = await utilisateur.from("staff").select("email").limit(1);
+    if (!eq || !eq.length) return rep({ erreur: "Réservé à l'équipe" }, 403);
+    const p = await req.json().catch(() => ({}));
+    const quoi = ["r1", "r2", "r3"].includes(p.etape) ? p.etape as "r1" | "r2" | "r3" : null;
+    if (!quoi || !/^[0-9a-f-]{36}$/i.test(String(p.devis_id || ""))) return rep({ erreur: "Relance invalide" }, 400);
+    const notes = `valider-relance devis:${p.devis_id} etape:${quoi}`;
+    if (p.action === "ignorer_relance") { await sb.from("agenda").update({ fait: true }).eq("notes", notes); return rep({ ok: true }); }
+    if (p.action !== "envoyer_relance") return rep({ erreur: "Action inconnue" }, 400);
+    const { data: d } = await sb.from("devis").select("id,numero,statut,total_ttc,valide_jusqu,envoye_le,envoye_a,jeton_acceptation,vu_le,demande:demandes(contact,profil,livraison)").eq("id", p.devis_id).maybeSingle();
+    if (!d) return rep({ erreur: "Devis introuvable" }, 404);
+    if (d.statut !== "envoye") { await sb.from("agenda").update({ fait: true }).eq("notes", notes); return rep({ erreur: "Ce devis n'est plus en attente : relance inutile." }, 409); }
+    if (!d.envoye_a) return rep({ erreur: "Pas d'e-mail pour ce client : appelez-le." }, 400);
+    const m = await mailRelanceDevis(sb, d, quoi, R);
+    const r = await envoyerEmail({ a: d.envoye_a, sujet: m.sujet, html: m.html, repondreA: Deno.env.get("PATRON_EMAIL") || undefined });
+    if (!r.ok) return rep({ erreur: "E-mail non parti : " + (r.detail || "") }, 502);
+    const maintenant = new Date().toISOString();
+    await sb.from("devis").update({ [quoi === "r1" ? "relance1_le" : quoi === "r2" ? "relance2_le" : "relance_exp_le"]: maintenant, updated_at: maintenant }).eq("id", d.id);
+    await sb.from("agenda").update({ fait: true }).eq("notes", notes);
+    return rep({ ok: true });
+  }
+
+  // ---------- Robot du matin : propose, n'envoie rien aux clients ----------
+  const { data: ok } = await sb.rpc("verifier_cle_cron", { cle });
+  if (ok !== true) return rep({ erreur: "Accès refusé" }, 403);
+  if (!R.actif) return rep({ ok: true, inactif: true });
 
   const auj = jourLocal();
   const { data: liste, error } = await sb.from("devis")
     .select("id,numero,total_ttc,valide_jusqu,envoye_le,envoye_a,jeton_acceptation,relance1_le,relance2_le,relance_exp_le,a_appeler,appel_fait_le,demande_id,vu_le,demande:demandes(contact,profil,livraison)")
     .eq("statut", "envoye").eq("relances_stop", false).limit(500);
-  if (error) return Response.json({ erreur: error.message }, { status: 500 });
+  if (error) return rep({ erreur: error.message }, 500);
 
   const bilan = { relances: [] as string[], appels: [] as string[], expires: [] as string[], erreurs: [] as string[], demarches: [] as string[] };
   const maintenant = new Date().toISOString();
@@ -77,25 +130,14 @@ Deno.serve(async (req) => {
       else if (d.relance1_le && !d.relance2_le && jours >= R.jour2 && ecart(jourLocal(d.relance1_le), auj) >= 2) quoi = "r2";
     }
     if (quoi && d.envoye_a) {
-      const dem = (d as Any).demande || {};
-      const { data: lignes } = await sb.from("devis_lignes").select("libelle,quantite,prix_unitaire").eq("devis_id", d.id);
-      const liv = dem.livraison || {};
-      const recup = liv.mode === "retrait" ? ", prêt à être retiré à notre magasin de Baie-Mahault" : liv.mode === "livraison" ? `, et nous organisons la livraison${liv.commune ? " à " + liv.commune : ""}` : "";
-      const vars: Record<string, string> = {
-        nom: c.nom || "", numero: d.numero || "", total: euro(d.total_ttc), date: dateFr(d.valide_jusqu), date_envoi: dateFr(d.envoye_le),
-        produits: resumeProduits(lignes || []), projet: dem.profil === "pro" ? "chantier" : "projet", recup, signature: R.signature,
-      };
-      const remplir = (t: string) => String(t || "").replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
-      const cleTexte = quoi === "r1" ? (d.vu_le ? "r1_texte_vu" : "r1_texte_non_vu") : quoi + "_texte";
-      const sujet = remplir((R as Any)[quoi + "_sujet"]);
-      const lien = `${site()}/accepter.html?t=${d.jeton_acceptation}`;
-      const html = gabarit(esc(sujet), `<p>Bonjour${c.nom ? " " + esc(c.nom) : ""},</p><p>${esc(remplir((R as Any)[cleTexte]))}</p>${bouton(lien, "Voir et accepter mon devis")}<p>Une question ? Répondez simplement à cet e-mail ou appelez-nous au 0590 32 15 20.</p><p>Bien à vous,<br>${esc(R.signature)}</p>`);
-      const r = await envoyerEmail({ a: d.envoye_a, sujet, html, repondreA: Deno.env.get("PATRON_EMAIL") || undefined });
-      if (r.ok) {
-        const champ = quoi === "r1" ? "relance1_le" : quoi === "r2" ? "relance2_le" : "relance_exp_le";
-        await sb.from("devis").update({ [champ]: maintenant, updated_at: maintenant }).eq("id", d.id);
-        bilan.relances.push(`${ligne} : ${quoi === "r1" ? "1re relance" : quoi === "r2" ? "2e relance" : "rappel avant expiration"}`);
-      } else bilan.erreurs.push(`${ligne} : e-mail non parti (${r.detail || "erreur"})`);
+      // Déjà proposée (même si Yann l'a refusée) : on ne repropose pas
+      const notes = `valider-relance devis:${d.id} etape:${quoi}`;
+      const { data: deja } = await sb.from("agenda").select("id").eq("notes", notes).limit(1);
+      if (!deja?.length) {
+        const etiquette = quoi === "r1" ? "1re relance" : quoi === "r2" ? "2e relance" : "rappel avant expiration";
+        await sb.from("agenda").insert({ type: "tache", titre: `✉️ Relance à valider : ${client} (${d.numero || "devis"}, ${etiquette})`, jour: auj, notes, cree_par: "robot" });
+        bilan.relances.push(`${ligne} : ${etiquette}`);
+      }
     }
 
     // 3. Toujours pas de réponse après J+14 : Yann appelle
@@ -109,7 +151,7 @@ Deno.serve(async (req) => {
   try {
     const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/suivi`, { method: "POST", headers: { "Content-Type": "application/json", "x-cle-cron": req.headers.get("x-cle-cron") || "" }, body: JSON.stringify({ action: "quotidien" }) });
     const j = await r.json().catch(() => ({}));
-    (j.relances || []).forEach((x: string) => bilan.relances.push(`${x} : relance de sa demande (il se renseignait)`));
+    (j.a_valider || []).forEach((x: string) => bilan.relances.push(`${x} : relance de sa demande (il se renseignait)`));
     (j.erreurs || []).forEach((x: string) => bilan.erreurs.push(x));
   } catch (e) { bilan.erreurs.push("Suivi des demandes : " + (e as Error).message); }
   // 5. Clients à rappeler aujourd'hui (tâches de l'agenda liées à une demande)
@@ -125,10 +167,16 @@ Deno.serve(async (req) => {
   const lundi = new Date(new Date().toLocaleString("en-US", { timeZone: TZ })).getDay() === 1;
   if (!lundi && !(bilan.relances.length + bilan.appels.length + bilan.expires.length + bilan.erreurs.length)) bilan.demarches.length = 0;
   const total = bilan.relances.length + bilan.appels.length + bilan.expires.length + bilan.erreurs.length + bilan.demarches.length;
+  // Notification sur le téléphone de Yann : des relances attendent son accord
+  if (bilan.relances.length) {
+    try {
+      await fetch(`${url}/functions/v1/notifs`, { method: "POST", headers: { "Content-Type": "application/json", "x-cle-cron": cle }, body: JSON.stringify({ action: "evenement", type: "demande", id: "relances-" + auj, titre: `✉️ ${bilan.relances.length} relance${bilan.relances.length > 1 ? "s" : ""} à valider`, texte: "Rien n'est parti : ouvre le QG pour envoyer ou écarter chaque relance.", lien: "https://qg.cedyan-energy.net/?valider=1" }) });
+    } catch (_) { /* la notification est un plus, le récap par e-mail suit */ }
+  }
   if (total) {
     const bloc = (titre: string, l: string[]) => l.length ? `<p style="margin:16px 0 6px"><b>${titre}</b></p><ul style="margin:0;padding-left:18px">${l.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
-    await envoyerEmail({ a: Deno.env.get("PATRON_EMAIL") || "", sujet: `Relances du jour : ${bilan.relances.length} envoyée(s)${bilan.appels.length ? `, ${bilan.appels.length} client(s) à appeler` : ""}`,
-      html: gabarit("Relances du jour", `${bloc("📞 À appeler aujourd'hui", bilan.appels)}${bloc("✉️ Relances envoyées automatiquement", bilan.relances)}${bloc("⌛ Devis expirés", bilan.expires)}${bloc("📂 Démarches à relancer (mairie, EDF, Consuel…)", bilan.demarches)}${bloc("⚠️ Problèmes", bilan.erreurs)}${bouton(site() + "/dashboard.html", "Ouvrir le tableau de bord", "#14551f", "#ffffff")}`) });
+    await envoyerEmail({ a: Deno.env.get("PATRON_EMAIL") || "", sujet: `Relances du jour : ${bilan.relances.length} à valider${bilan.appels.length ? `, ${bilan.appels.length} client(s) à appeler` : ""}`,
+      html: gabarit("Relances du jour", `${bloc("📞 À appeler aujourd'hui", bilan.appels)}${bloc("✉️ Relances à valider dans le QG (rien n'est parti)", bilan.relances)}${bloc("⌛ Devis expirés", bilan.expires)}${bloc("📂 Démarches à relancer (mairie, EDF, Consuel…)", bilan.demarches)}${bloc("⚠️ Problèmes", bilan.erreurs)}${bouton("https://qg.cedyan-energy.net/?valider=1", "Valider dans le QG", "#14551f", "#ffffff")}`) });
   }
-  return Response.json({ ok: true, ...bilan });
+  return rep({ ok: true, ...bilan });
 });

@@ -471,10 +471,13 @@ async function charger() {
   ]);
   DATA.chantiers = ch.error ? [] : (ch.data || []);
   const aujd = new Date().toLocaleDateString('en-CA');
-  const [fi, ag] = await Promise.all([
+  const [fi, ag, va] = await Promise.all([
     sb.from("factures").select("id,client_nom,reste_a_payer,echeance,statut").eq("statut", "impayee").limit(500),
     sb.from("agenda").select("id,type,titre,jour,heure_debut,fait").eq("jour", aujd).limit(50),
+    // Relances proposées par le robot : rien ne part sans l'accord de Yann
+    sb.from("agenda").select("id,titre,jour,notes,created_at").eq("fait", false).like("notes", "valider-relance%").order("jour").limit(100),
   ]);
+  DATA.aValider = va.error ? [] : (va.data || []);
   DATA.impayes = fi.error ? [] : (fi.data || []); DATA.rdv = ag.error ? [] : (ag.data || []).filter((x) => !x.fait);
   DATA.sav = sv.error ? [] : (sv.data || []);
   const err = [dm, dv, kb, pr].find((r) => r.error); if (err) throw err.error;
@@ -1045,7 +1048,7 @@ function etape(d){
   if(d.priorite==='haute') return {txt:pose?'Veut une pose vite : appelle pour caler la visite.':'Veut avancer vite : appelle aujourd\'hui.',btn:'📞 Appeler',act:'appel'};
   if(d.priorite==='moyenne' && (d.type==='devis' || (Array.isArray(d.panier)&&d.panier.length))) return {txt:"Projet d'ici 3 mois : prépare-lui un devis.",btn:'🧾 Préparer le devis',act:'preparer'};
   if(d.priorite==='moyenne') return {txt:"Projet d'ici 3 mois : appelle pour comprendre son besoin.",btn:'📞 Appeler',act:'appel'};
-  return c.email?{txt:'Se renseigne : envoie les infos en 1 clic, la relance part seule 10 jours après.',btn:'✉️ Envoyer les infos',act:'infos'}:{txt:'Se renseigne : un petit appel suffit.',btn:'📞 Appeler',act:'appel'};
+  return c.email?{txt:'Se renseigne : envoie les infos en 1 clic, une relance te sera proposée 10 jours après, à valider.',btn:'✉️ Envoyer les infos',act:'infos'}:{txt:'Se renseigne : un petit appel suffit.',btn:'📞 Appeler',act:'appel'};
 }
 const btnTel=(tel,txt='📞 Appeler',cls='b2')=>tel?`<a class="${cls}" href="tel:${esc(tel)}">${txt}</a>`:'';
 const btnOuvrir=(page,txt,cls='b2')=>`<button type="button" class="${cls}" data-fen="${esc(page)}">${txt}</button>`;
@@ -1075,7 +1078,7 @@ const head=z=>`<header class="p-head"><button class="x" data-act="close" aria-la
   <nav class="postes" aria-label="Changer de poste">${POSTES.map(([k,l])=>{ const n=aFaireZone(k); return `<button type="button" data-poste="${k}" aria-current="${S.open===k}">${l}${n?`<b>${n}</b>`:''}</button>`; }).join('')}</nav></header>`;
 function aFaireZone(k){
   if(k==='stock') return DATA.receptions+alertesStock().length;
-  if(k==='cedyan') return groupesDem(demNouv().filter(d=>d.installateur!=='pose_enr')).length+devisSt('brouillon').length+devisSt('valide').length+aAppeler().length+DATA.kbis.length;
+  if(k==='cedyan') return DATA.aValider.length+groupesDem(demNouv().filter(d=>d.installateur!=='pose_enr')).length+devisSt('brouillon').length+devisSt('valide').length+aAppeler().length+DATA.kbis.length;
   if(k==='enr') return groupesDem(DATA.pose.filter(d=>d.statut==='nouveau')).length+savATraiter().length;
   return 0;
 }
@@ -1090,10 +1093,13 @@ function render(){
   if(id==='cedyan'){
     const dem=groupesDem(demNouv().filter(d=>d.installateur!=='pose_enr')), av=devisSt('brouillon'), pr=devisSt('valide');
     const env=[...DATA.devis.filter(v=>v.statut==='envoye')].sort((a,b)=>(b.a_appeler?1:0)-(a.a_appeler?1:0)||new Date(a.envoye_le||a.created_at)-new Date(b.envoye_le||b.created_at));
+    if(DATA.aValider.length) b+=col('valider','✉️ À valider par toi','Préparées par le QG. Rien ne part sans ton accord.',DATA.aValider.length,DATA.aValider.map(t=>{ const dv=(t.notes.match(/devis:([0-9a-f-]{36})/i)||[])[1], dm=(t.notes.match(/demande:([0-9a-f-]{36})/i)||[])[1], et=(t.notes.match(/etape:(r[123])/)||[])[1]||'';
+      return `<article class="ct ct--haute"><div class="ct-h"><b>${esc(t.titre.replace(/^✉️ Relance à valider : /,''))}</b><span class="ct-age">${dateC(t.jour)}</span></div><p class="ct-e">👉 Relance par e-mail prête. Tu l'envoies ?</p>
+      <div class="ct-b"><button type="button" class="b1" data-valider="envoyer" data-dv="${dv||''}" data-dm="${dm||''}" data-et="${et}">✉️ Envoyer</button>${dv?btnOuvrir('devis.html?d='+dv,'Voir le devis'):''}<button type="button" class="b2" data-valider="ignorer" data-dv="${dv||''}" data-dm="${dm||''}" data-et="${et}">Pas maintenant</button></div></article>`; }).join(''),'');
     b+=col('site','1. Nouvelles demandes','Arrivées par le site. Le plus urgent en haut.',dem.length,dem.map(carteDem).join(''),'Aucune nouvelle demande 👍');
     b+=col('todo','2. Devis à valider','Préparés tout seuls. Vérifie les prix, puis valide.',av.length,av.map(v=>carteDevis(v)).join(''),'Rien à valider.');
     b+=col('envoyer','3. À envoyer','Validés : un clic pour les envoyer au client.',pr.length,pr.map(v=>carteDevis(v)).join(''),'Rien à envoyer.');
-    b+=col('pipe','4. Chez le client',`Les relances partent seules. ${aAppeler().length?'<b>'+pl(aAppeler().length,'client')+' à appeler</b> (en orange).':''}`,env.length,env.slice(0,30).map(v=>carteDevis(v,{note:v.a_appeler?'📞 à appeler':''})).join(''),'Aucun devis en attente.');
+    b+=col('pipe','4. Chez le client',`Le QG te propose les relances, tu valides. ${aAppeler().length?'<b>'+pl(aAppeler().length,'client')+' à appeler</b> (en orange).':''}`,env.length,env.slice(0,30).map(v=>carteDevis(v,{note:v.a_appeler?'📞 à appeler':''})).join(''),'Aucun devis en attente.');
     b+=col('kbis','Comptes pros','Lis le Kbis, puis décide. Le pro reçoit un e-mail.',DATA.kbis.length,DATA.kbis.map(k=>`<article class="ct"><div class="ct-h"><b>${esc(k.entreprise||k.nom||'Compte pro')}</b><span class="ct-age">${ilYa(k.created_at)}</span></div><div class="ct-tags">${k.metier?`<span class="tag">${esc(k.metier)}</span>`:''}${k.nom&&k.entreprise?`<span class="tag">${esc(k.nom)}</span>`:''}</div>
       <div class="ct-b"><button type="button" class="b2" data-kbis="${k.id}">📄 Voir le Kbis</button><button type="button" class="b1" data-pro="valide" data-id="${k.id}">✔ Valider</button><button type="button" class="b2" data-pro="refuse" data-id="${k.id}">Refuser</button></div></article>`).join(''),'Aucun compte à valider.');
     h+=`<div class="p-resume"><span>💰 Signé ce mois : <b>${euroD(signesMois().reduce((a,d)=>a+(+d.total_ttc||0),0))}</b></span><button type="button" class="b1" data-fen="devis.html?nouveau">＋ Faire un devis</button><button type="button" class="b2" data-fen="devis.html">Tous les devis</button></div>`;
@@ -1145,13 +1151,20 @@ pbody.addEventListener('click',async e=>{
   const pr=e.target.closest('[data-pro]'); if(pr){ const ok=pr.dataset.pro==='valide';
     if(!confirm(ok?'Valider ce compte pro ? Il recevra un e-mail et verra ses tarifs.':'Refuser ce compte pro ? Il recevra un e-mail.')) return;
     pr.disabled=true; try{ await appelFonction('equipe',{action:'decision_pro',id:pr.dataset.id,decision:pr.dataset.pro}); toast('✔',ok?'Compte validé, e-mail envoyé':'Compte refusé'); await rafraichir(); }catch(er){ pr.disabled=false; toast('Oups',er.message,'warn'); } return; }
+  const v=e.target.closest('[data-valider]'); if(v){ const env=v.dataset.valider==='envoyer';
+    if(env && !confirm('Envoyer cette relance par e-mail au client ?')) return;
+    v.disabled=true; try{
+      if(v.dataset.dv) await appelFonction('relances',{action:env?'envoyer_relance':'ignorer_relance',devis_id:v.dataset.dv,etape:v.dataset.et});
+      else await appelFonction('suivi',{action:env?'relancer':'ignorer',demande_id:v.dataset.dm});
+      toast('✔',env?'Relance envoyée':'Relance écartée'); if(env) gain(10,'Relance envoyée'); await rafraichir();
+    }catch(er){ v.disabled=false; toast('Oups',er.message,'warn'); } return; }
   const a=e.target.closest('[data-act]'); if(!a) return;
   const d=DATA.demandes.find(v=>v.id===a.dataset.id); if(!d) return; const c=d.contact||{}, nom=c.nom||c.telephone||'ce client', ids=idsGroupe(d);
   const act=a.dataset.act; a.closest('details')?.removeAttribute('open');
   if(act==='appel'){ if(d.statut==='nouveau') sb.from('demandes').update({statut:'en_cours',traite_par:S.moi?.email||null,updated_at:new Date().toISOString()}).in('id',ids).then(()=>setTimeout(rafraichir,1500)); return; }
   if(act==='fait') return majDem(ids,{statut:'en_cours',traite_par:S.moi?.email||null},'Noté : '+nom+' passe en suivi');
   if(act==='perdu'){ if(!confirm(`Classer ${nom} en « pas intéressé » ?`)) return; await sb.from('agenda').update({fait:true}).eq('fait',false).like('notes',`%demande:${d.id}%`); return majDem(ids,{statut:'perdu'},'Demande classée'); }
-  if(act==='infos'){ if(!confirm(`Envoyer un e-mail d'infos à ${nom} (${c.email}) ?\nUne relance partira toute seule dans 10 jours s'il ne répond pas.`)) return;
+  if(act==='infos'){ if(!confirm(`Envoyer un e-mail d'infos à ${nom} (${c.email}) ?\nDans 10 jours, le QG te proposera une relance : elle ne partira que si tu la valides.`)) return;
     a.disabled=true; a.textContent='Envoi…'; try{ await appelFonction('suivi',{action:'infos',demande_id:d.id}); if(ids.length>1) await sb.from('demandes').update({statut:'en_cours'}).in('id',ids); toast('✉️','Infos envoyées à '+nom); gain(15,'Infos envoyées'); await rafraichir(); }catch(er){ a.disabled=false; a.textContent='✉️ Envoyer les infos'; toast('Pas envoyé',er.message,'warn'); } return; }
   if(act==='preparer'){ a.disabled=true; a.textContent='Préparation…'; try{ const r=await appelFonction('devis',{action:'generer',demande_id:d.id}); if(!r.devis_id) throw new Error(r.ignore||'devis non créé'); await rafraichir(); ouvrirFenetre('devis.html?d='+r.devis_id); }catch(er){ a.disabled=false; a.textContent='🧾 Préparer le devis'; toast('Oups',er.message,'warn'); } return; }
 });
@@ -1301,6 +1314,7 @@ function journee(forcer){
     [savUrgent().length,'SAV urgent à rappeler','SAV urgents à rappeler',savUrgent().map((x)=>x.nom).slice(0,3).join(', '),'sav.html',true],
     [retard.length,'paiement en retard','paiements en retard',retard.length?euroR(retard)+' à récupérer':'','paiements.html',true],
     [DATA.rdv.length+savJour.length+duJour.length,'rendez-vous aujourd\'hui','rendez-vous aujourd\'hui',[...DATA.rdv.map((r)=>(r.heure_debut?String(r.heure_debut).slice(0,5).replace(':','h')+' ':'')+r.titre),...savJour.map((x)=>'SAV '+(x.nom||'')),...duJour.map((c)=>(c.date_pose===auj?'Pose ':'Visite ')+c.client_nom)].slice(0,3).join(' · '),'agenda.html'],
+    [DATA.aValider.length,'relance prête, à valider','relances prêtes, à valider',"Rien ne part sans ton accord",'#valider',true],
     [demPrio('haute').length,'demande du site à rappeler vite','demandes du site à rappeler vite',demPrio('haute').map((d)=>d.contact?.nom||'').filter(Boolean).slice(0,3).join(', '),SITE+'/dashboard.html#demandes',true],
     [demNouv().length-demPrio('haute').length,'autre demande du site à traiter','autres demandes du site à traiter','Chaque carte dit quoi faire',SITE+'/dashboard.html#demandes'],
     [devisSt('brouillon').length,'devis à vérifier et valider','devis à vérifier et valider','Préparés tout seuls depuis le site','devis.html'],
@@ -1319,6 +1333,7 @@ function journee(forcer){
     :`<p class="j-ok">✅ Rien d'urgent : tout est à jour. Bonne journée !</p>`;
   z.hidden=false; document.getElementById('j-fermer').focus();
 }
+document.getElementById('j-liste').addEventListener('click',(e)=>{ const l=e.target.closest('a[href="#valider"]'); if(!l) return; e.preventDefault(); document.getElementById('journee').hidden=true; openZone('cedyan','valider'); });
 document.getElementById('j-fermer').onclick=()=>{ document.getElementById('journee').hidden=true; };
 document.getElementById('journee').addEventListener('click',(e)=>{ if(e.target.id==='journee') e.currentTarget.hidden=true; });
 document.getElementById('btnJournee').onclick=()=>journee(true);
@@ -1332,7 +1347,10 @@ async function demarrer(){
   if(window.QGMotDePasse) QGMotDePasse.siBesoin(sb);
   document.querySelector('.who h1').textContent='QG de '+(eq.nom||'Yann').split(' ')[0];
   try{ await charger(); }catch(err){ toast('Oups','Données indisponibles : '+(err.message||err),'warn'); }
-  hud(); refresh(); journee(false); majBtnNotifs();
+  hud(); refresh();
+  // Lien de la notification « relances à valider » : on ouvre directement la colonne
+  if(new URLSearchParams(location.search).has('valider')){ S.viaValider=true; history.replaceState(null,'',location.pathname); openZone('cedyan','valider'); } else if(!S.viaValider) journee(false);
+  majBtnNotifs();
   setInterval(async()=>{ if(document.hidden) return; try{ await charger(); refresh(); if(S.open){ const y=panel.scrollTop; render(); panel.scrollTop=y; } }catch{} },60000);
 }
 sb.auth.onAuthStateChange((ev)=>{ if(ev==='SIGNED_IN' && !S.moi) demarrer(); });
