@@ -205,6 +205,7 @@ main{padding-top:24px}
 <footer class="pied" id="pied" hidden></footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="acces.js"></script>
 <script src="dolibarr.js"></script>
 <script>
 (() => {
@@ -212,6 +213,8 @@ main{padding-top:24px}
 const SUPABASE_URL = "https://uotqqkhraqxtlssgavlm.supabase.co";
 const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVvdHFxa2hyYXF4dGxzc2dhdmxtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEyNDI1NTAsImV4cCI6MjEwNjgxODU1MH0.61NliFrPeWNilEmXPayAONTIVF49tmq3arjgdzSwPpM";
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+window.QG_SUPA = { url: SUPABASE_URL, anonKey: SUPABASE_KEY };
+if (window.CedyanAcces && CedyanAcces.aUnJeton) CedyanAcces.proposerJeton(sb, () => demarrer());
 // Affichée dans le tableau de bord (iframe) : on cache la barre du haut et on prévient le tableau de bord à chaque changement
 const EMBED = new URLSearchParams(location.search).has("embed");
 if (EMBED) document.documentElement.classList.add("embed");
@@ -253,7 +256,8 @@ function ecranConnexion(msg) {
     <label class="meta" for="em">E-mail</label><input id="em" type="email" autocomplete="email" required>
     <label class="meta" for="mdp">Mot de passe</label><input id="mdp" type="password" autocomplete="current-password">
     <button class="btn" type="submit">Se connecter</button>
-    <p class="meta" style="margin-top:12px"><button class="lien" type="button" id="lienmagique">Première connexion ou mot de passe oublié ? Recevoir un lien par e-mail</button></p>
+    <p class="meta" style="margin-top:12px"><button class="lien" type="button" id="lienmagique">Première connexion ou mot de passe oublié ? Recevoir un code par e-mail</button></p>
+    <div id="zone-code" hidden><label class="meta" for="code">Code reçu par e-mail (6 chiffres)</label><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7"><button class="btn" type="button" id="valider-code">Valider le code</button></div>
   </form>`;
   const em = document.getElementById("em");
   document.getElementById("fco").onsubmit = async (e) => {
@@ -264,8 +268,13 @@ function ecranConnexion(msg) {
   };
   document.getElementById("lienmagique").onclick = async () => {
     if (!em.value) return em.focus();
-    const { error } = await sb.auth.signInWithOtp({ email: em.value.trim(), options: { emailRedirectTo: location.href, shouldCreateUser: false } });
-    ecranConnexion(error ? "Envoi impossible : cet e-mail n'a pas d'accès." : "Lien envoyé. Ouvrez-le depuis votre boîte mail.");
+    try { await CedyanAcces.envoyer(em.value, "equipe", location.origin + location.pathname); } catch (e) { return alert("Envoi impossible, réessayez dans une minute."); }
+    document.getElementById("zone-code").hidden = false; document.getElementById("code").focus();
+    document.getElementById("lienmagique").textContent = "Si cette adresse a accès, un code vient de partir : tapez-le ci-dessous.";
+  };
+  document.getElementById("valider-code").onclick = async () => {
+    try { await CedyanAcces.verifierCode(sb, em.value, document.getElementById("code").value); demarrer(); }
+    catch (e) { ecranConnexion(e.message); }
   };
 }
 
@@ -323,7 +332,7 @@ async function ecranListe() {
     const doutes = (d.devis_lignes || []).filter((l) => l.a_verifier).length;
     return `<button class="item" data-id="${d.id}" data-st="${d.statut}">
       <span><b>${esc(c.entreprise || c.nom || c.telephone || "Client")}</b>${c.entreprise && c.nom ? ` <span class="meta">${esc(c.nom)}</span>` : ""}</span>
-      <span class="tot">${euro(d.total_ttc)}</span>
+      <span class="tot">${d.statut === "brouillon" && !(+d.total_ttc) ? (d.devis_lignes || []).length ? "Prix à compléter" : "Produits à ajouter" : euro(d.total_ttc)}</span>
       <span class="meta">${d.numero ? esc(d.numero) + " · " : ""}${dateFr(d.created_at)} · ${(d.devis_lignes || []).length} ligne(s) · ${d.source === "manuel" ? "fait par l'équipe" : "demande du site"}</span>
       <span>${d.grille === "pro" ? `<span class="badge">Prix pros</span>` : `<span class="badge">Prix publics</span>`}${doutes ? `<span class="badge alerte">${doutes} à vérifier</span>` : ""}${d.demande?.statut === "attente_kbis" ? `<span class="badge alerte">Kbis à valider</span>` : ""}${STATUT_BADGE[d.statut] || ""}${d.statut === "envoye" && d.vu_le ? `<span class="badge">Vu par le client</span>` : ""}${d.statut === "envoye" ? relancesBadge(d) : ""}${d.statut === "envoye" && d.a_appeler ? `<span class="badge alerte">📞 À appeler</span>` : ""}</span>
     </button>`;

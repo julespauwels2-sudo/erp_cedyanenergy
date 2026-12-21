@@ -87,11 +87,13 @@ dialog{border:0;border-radius:22px;padding:20px;width:min(94vw,420px)}dialog::ba
   <p class="meta" id="mdp-msg"></p><div class="actions"><button type="button" class="btn" id="mdp-plus-tard">Plus tard</button><button class="btn teal">Enregistrer</button></div></form></dialog>
 
 <script src="mdp.js"></script>
+<script src="acces.js"></script>
 <script src="checklist.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (() => {
 "use strict";
+window.QG_SUPA = { url: "https://uotqqkhraqxtlssgavlm.supabase.co", anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVvdHFxa2hyYXF4dGxzc2dhdmxtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEyNDI1NTAsImV4cCI6MjEwNjgxODU1MH0.61NliFrPeWNilEmXPayAONTIVF49tmq3arjgdzSwPpM" };
 const sb = window.supabase.createClient("https://uotqqkhraqxtlssgavlm.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVvdHFxa2hyYXF4dGxzc2dhdmxtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEyNDI1NTAsImV4cCI6MjEwNjgxODU1MH0.61NliFrPeWNilEmXPayAONTIVF49tmq3arjgdzSwPpM");
 const app = document.getElementById("app"), nav = document.getElementById("nav"), etat = document.getElementById("etat");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -114,7 +116,8 @@ function connexion(msg) {
     <label class="champ">E-mail<input type="email" id="em" autocomplete="username" required></label>
     <label class="champ">Mot de passe<input type="password" id="mdp" autocomplete="current-password"></label>
     <button class="btn teal large">Se connecter</button>
-    <p style="margin:14px 0 0"><button type="button" class="lien-blanc" style="color:var(--gris)" id="lien">Première connexion ou mot de passe oublié ? Recevoir un lien par e-mail</button></p><p class="meta" id="co-msg"></p></form>`;
+    <p style="margin:14px 0 0"><button type="button" class="lien-blanc" style="color:var(--gris)" id="lien">Première connexion ou mot de passe oublié ? Recevoir un code par e-mail</button></p>
+    <div id="zone-code" hidden><label class="champ">Code reçu par e-mail (6 chiffres)<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></label><button type="button" class="btn teal large" id="valider-code">Valider le code</button></div><p class="meta" id="co-msg"></p></form>`;
   document.getElementById("fco").onsubmit = async (e) => { e.preventDefault();
     const em = document.getElementById("em").value.trim().toLowerCase(), mdp = document.getElementById("mdp").value;
     if (!mdp) return (document.getElementById("co-msg").textContent = "Saisissez votre mot de passe, ou recevez un lien juste au-dessus.");
@@ -125,9 +128,15 @@ function connexion(msg) {
     const em = document.getElementById("em").value.trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return (document.getElementById("co-msg").textContent = "Saisissez d'abord votre e-mail.");
     try { localStorage.setItem("terrain_mdp", "1"); } catch {}
-    await sb.auth.signInWithOtp({ email: em, options: { emailRedirectTo: location.origin + location.pathname } });
-    document.getElementById("co-msg").textContent = "C'est envoyé : ouvrez l'e-mail sur ce téléphone et touchez le lien.";
+    try { await CedyanAcces.envoyer(em, "equipe", location.origin + location.pathname); } catch { return (document.getElementById("co-msg").textContent = "Envoi impossible, réessayez dans une minute."); }
+    document.getElementById("co-msg").textContent = "Si cette adresse a accès, un code à 6 chiffres vient de partir. Tapez-le ici :";
+    document.getElementById("zone-code").hidden = false; document.getElementById("code").focus();
   };
+  document.getElementById("valider-code").onclick = async () => {
+    try { await CedyanAcces.verifierCode(sb, document.getElementById("em").value, document.getElementById("code").value); try { localStorage.setItem("terrain_mdp", "1"); } catch {} demarrer(); }
+    catch (e) { document.getElementById("co-msg").textContent = e.message; }
+  };
+  if (CedyanAcces.aUnJeton) CedyanAcces.proposerJeton(sb, () => { try { localStorage.setItem("terrain_mdp", "1"); } catch {} demarrer(); });
 }
 document.getElementById("sortir").onclick = async () => { await sb.auth.signOut(); location.href = location.pathname; };
 const dlg = document.getElementById("dlg-mdp");

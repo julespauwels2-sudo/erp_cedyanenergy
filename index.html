@@ -120,6 +120,10 @@ a.ghost{color:inherit}
 .stats b{display:block;font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--ink-2)}
 .sec{padding:16px 18px 2px;scroll-margin-top:120px}
+.postes{display:flex;flex-wrap:wrap;gap:6px;padding:0 18px 10px;position:sticky;top:72px;background:var(--surface);z-index:1;scrollbar-width:none}
+.postes button{flex:none;border:1.5px solid var(--line);background:transparent;border-radius:12px;padding:6px 9px;font-size:13px;font-weight:700;color:inherit;cursor:pointer}
+.postes button[aria-current="true"]{background:var(--zc,#1F4AA8);border-color:var(--zc,#1F4AA8);color:#fff}
+.postes b{display:inline-block;min-width:18px;margin-left:5px;padding:0 5px;border-radius:8px;background:#F5B700;color:#16241a;font-size:12px}
 .sec h3{margin:0 0 8px;font-size:16px;display:flex;justify-content:space-between;align-items:baseline}
 .sec h3 small{font-weight:400;color:var(--ink-2);font-size:13px}
 [id^="h-"]{scroll-margin-top:120px}
@@ -325,13 +329,15 @@ canvas{touch-action:none}
     <label class="sr" for="co-email">E-mail</label><input id="co-email" type="email" autocomplete="username" placeholder="E-mail">
     <label class="sr" for="co-mdp">Mot de passe</label><input id="co-mdp" type="password" autocomplete="current-password" placeholder="Mot de passe">
     <button class="chip chip--jaune" type="submit">Se connecter</button>
-    <button class="lien-co" type="button" id="co-lien">Première connexion ou mot de passe oublié ? Recevoir un lien par e-mail</button>
+    <button class="lien-co" type="button" id="co-lien">Première connexion ou mot de passe oublié ? Recevoir un code par e-mail</button>
+    <div id="co-code-zone" hidden style="gap:8px"><label class="sr" for="co-code">Code reçu</label><input id="co-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="Code à 6 chiffres" style="letter-spacing:.2em;font-weight:700"><button class="chip chip--jaune" type="button" id="co-code-ok">Valider le code</button></div>
     <p class="co-msg" id="co-msg" role="status" aria-live="polite"></p>
   </form>
 </section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="mdp.js"></script>
+<script src="acces.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (function(){
@@ -347,6 +353,7 @@ const SUPA_URL = "https://uotqqkhraqxtlssgavlm.supabase.co";
 const SUPA_CLE = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVvdHFxa2hyYXF4dGxzc2dhdmxtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEyNDI1NTAsImV4cCI6MjEwNjgxODU1MH0.61NliFrPeWNilEmXPayAONTIVF49tmq3arjgdzSwPpM";
 const SITE = "https://cedyan-energy.net";
 const sb = window.supabase.createClient(SUPA_URL, SUPA_CLE);
+window.QG_SUPA = { url: SUPA_URL, anonKey: SUPA_CLE };
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const euroD = (n) => (Number(n) || 0).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 const dateC = (d) => d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "";
@@ -378,15 +385,25 @@ const chEnCours = () => DATA.chantiers.filter((c) => c.etape !== "termine");
 const ETAPE_TXT = { visite: "Visite technique", demarches: "Démarches", pose: "Pose", mise_en_service: "Mise en service", termine: "Terminé" };
 const savATraiter = () => DATA.sav.filter((x) => x.statut === "nouveau");
 const savUrgent = () => savATraiter().filter((x) => x.priorite === "urgent");
+// Demandes du site pas encore traitées (hors tests et hors comptes pros, gérés à part)
+const estTest = (d) => /^test\b/i.test(String(d.contact?.nom || "")) || /^test\b/i.test(String(d.message || ""));
+const demNouv = () => DATA.demandes.filter((d) => d.statut === "nouveau" && d.type !== "compte-pro" && !estTest(d));
+const demPrio = (p) => demNouv().filter((d) => (d.priorite || "basse") === p);
 const signesMois = () => DATA.devis.filter((d) => d.statut === "accepte" && d.accepte_le && d.accepte_le >= debutMois());
 
+// Supabase renvoie 1000 lignes au maximum par appel : stock et catalogue sont lus par paquets
+async function parPaquets(fn) {
+  let tout = [];
+  for (let i = 0; i < 20; i++) { const { data, error } = await fn().range(i * 1000, i * 1000 + 999); if (error) return { data: null, error }; tout = tout.concat(data || []); if (!data || data.length < 1000) break; }
+  return { data: tout, error: null };
+}
 async function charger() {
   const [dm, dv, kb, pr, st, rc, sv, ch] = await Promise.all([
-    sb.from("demandes").select("id,created_at,type,statut,contact,installateur,profil,pour_quand").order("created_at", { ascending: false }).limit(300),
+    sb.from("demandes").select("id,created_at,type,statut,contact,installateur,profil,pour_quand,priorite,message").order("created_at", { ascending: false }).limit(300),
     sb.from("devis").select("id,numero,statut,total_ttc,created_at,envoye_le,accepte_le,valide_jusqu,a_appeler,vu_le,demande:demandes(contact)").order("created_at", { ascending: false }).limit(500),
     sb.from("comptes_pro").select("id,entreprise,nom,metier,statut,created_at").eq("statut", "en_attente").order("created_at"),
-    sb.from("produits").select("id,cat,actif,produits_prive(dispo)").limit(3000),
-    sb.from("stock_vue").select("ref,libelle,cat,reel,reserve,disponible,seuil_alerte,en_alerte").limit(5000),
+    parPaquets(() => sb.from("produits").select("id,cat,actif,produits_prive(dispo)").order("id")),
+    parPaquets(() => sb.from("stock_vue").select("ref,libelle,cat,reel,reserve,disponible,seuil_alerte,en_alerte").order("ref")),
     sb.from("stock_receptions").select("id", { count: "exact", head: true }).eq("statut", "a_valider"),
     sb.from("sav").select("id,numero,nom,commune,priorite,statut,creneau,created_at,diagnostic").in("statut", ["nouveau", "planifie", "en_cours"]).order("created_at", { ascending: false }).limit(200),
     sb.from("chantiers").select("id,numero,client_nom,telephone,commune,kwc,etape,date_visite,date_pose,date_mise_en_service,created_at").neq("etape", "annule").order("created_at").limit(500),
@@ -428,7 +445,7 @@ const HOT = {
 };
 const TODO = { sav:()=>savATraiter().length>0, recv:()=>DATA.receptions>0, demandes:()=>devisSt('brouillon').length>0 || devisSt('valide').length>0, kbis:()=>DATA.kbis.length>0, prevus:()=>DATA.pose.length>0 };
 const needs = id => HOT[id].alert() || (TODO[id] ? TODO[id]() : false);
-const HOTSEC = {pv:'stock', ond:'stock', bat:'stock', small:'stock', recv:'recv', demandes:'todo', kbis:'todo', pipe:'pipe', prevus:'prevus', encours:'chantiers', sav:'sav', quartier:'quartier'};
+const HOTSEC = {pv:'stock', ond:'stock', bat:'stock', small:'stock', recv:'recv', demandes:'site', kbis:'todo', pipe:'pipe', prevus:'prevus', encours:'chantiers', sav:'sav', quartier:'quartier'};
 
 /* =============== Three.js =============== */
 const canvas = document.getElementById('c');
@@ -922,6 +939,7 @@ function placeLabels(){
 const panel=document.getElementById('panel'), pbody=document.getElementById('pbody');
 const mBox=document.getElementById('missions'), mBtn=document.getElementById('btnMissions'); let mWasOpen=null;
 function openZone(id,hot){
+  if(id!=='quartier' && hot!=='fiche') S.chantier=null;
   const first=!S.open; S.open=id; panel.style.setProperty('--zc',ZONES[id].css); render();
   panel.classList.add('open'); panel.setAttribute('aria-hidden','false'); focusZone(id); hideHint();
   if(first){ mWasOpen=!mBox.hidden; mBox.hidden=true; syncMissionBtn(); }
@@ -936,7 +954,20 @@ function closePanel(){
   if(!S.libre){ goal.target.set(vueGenerale.x,0,0); goal.zoom=vueGenerale.zoom; } if(mWasOpen && !MOBILE()){ mBox.hidden=false; syncMissionBtn(); }
   if(was) labelEls[was].focus({preventScroll:true});
 }
-const head=z=>`<header class="p-head"><div><h2 id="ptitle">${z.name}</h2><p>${z.sub}</p></div><button class="x" data-act="close" aria-label="Fermer">✕</button></header>`;
+const POSTES=[['stock','📦 Stock'],['cedyan','🏪 Cedyan'],['enr','🔧 ENR'],['quartier','🏡 Chantiers']];
+const AIDE={stock:"Ici : les quantités (mises à jour depuis Dolibarr chaque heure), les livraisons à ranger et l'inventaire.",
+  cedyan:"Ici : la vente de matériel. Les demandes du site, les devis à valider et envoyer, les clients à rappeler, les comptes pros.",
+  enr:"Ici : la main-d'œuvre. Les demandes de pose, le SAV et les chantiers en cours.",
+  quartier:"Ici : une maison par chantier. Touche une maison pour voir où il en est."};
+const head=z=>`<header class="p-head"><div><h2 id="ptitle">${z.name}</h2><p>${AIDE[S.open]||z.sub}</p></div><button class="x" data-act="close" aria-label="Fermer">✕</button></header>
+  <nav class="postes" aria-label="Changer de poste">${POSTES.map(([k,l])=>{ const n=aFaireZone(k); return `<button type="button" data-poste="${k}" aria-current="${S.open===k}">${l}${n?`<b>${n}</b>`:''}</button>`; }).join('')}</nav>`;
+// Nombre de choses à faire par poste, pour la pastille du sélecteur
+function aFaireZone(k){
+  if(k==='stock') return DATA.receptions+alertesStock().length;
+  if(k==='cedyan') return demNouv().filter(d=>d.installateur!=='pose_enr').length+devisSt('brouillon').length+devisSt('valide').length+aAppeler().length+DATA.kbis.length;
+  if(k==='enr') return DATA.pose.length+savATraiter().length;
+  return 0;
+}
 const empty=t=>`<p class="empty">${t}</p>`;
 const lien=(href,txt,cls='cta sm',neuf)=>`<a class="${cls}" href="${href}"${neuf?' target="_blank" rel="noopener"':''}>${txt}</a>`;
 const ligneDevis=(d,extra='')=>`<li class="row line"><div><b>${esc(clientDe(d))}</b><span class="meta">${d.numero?esc(d.numero)+', ':''}${euroD(d.total_ttc)}${extra}</span></div>${lien('devis.html?d='+d.id,'Ouvrir')}</li>`;
@@ -945,7 +976,7 @@ function render(){
   const id=S.open; if(!id) return; const z=ZONES[id]; let h=head(z);
   if(id==='stock'){
     const al=alertesStock();
-    h+=`<div class="sec"><div class="line">${lien('stock.html','Ouvrir le stock','cta')}${lien('stock.html?v=reception','📷 Livraison reçue','ghost')}</div></div>`;
+    h+=`<div class="sec"><div class="line">${lien('stock.html','Ouvrir le stock','cta')}${lien('stock.html?v=reception','📷 Livraison reçue','ghost')}${lien('stock.html?v=inventaire','📋 Inventaire','ghost')}</div></div>`;
     if(!DATA.stock.length) h+=`<div class="sec" id="h-stock">${empty("Le stock n'est pas encore chargé : ouvrez le stock et importez l'export Dolibarr, en attendant la connexion automatique.")}</div>`;
     else {
       h+=`<div class="sec" id="h-recv"><h3>À faire <small>${al.length+DATA.receptions}</small></h3>`+(al.length||DATA.receptions?
@@ -958,12 +989,14 @@ function render(){
   if(id==='cedyan'){
     const av=devisSt('brouillon'), pr=devisSt('valide'), ap=aAppeler();
     h+=`<div class="sec"><div class="line">${lien('devis.html?nouveau','Faire un devis','cta')}${lien('devis.html','Tous les devis','ghost')}</div></div>`;
-    h+=`<div class="sec" id="h-todo"><h3>À faire <small>${av.length+pr.length+ap.length+DATA.kbis.length}</small></h3>`;
+    const dn=demNouv().filter(d=>d.installateur!=='pose_enr');
+    h+=`<div class="sec" id="h-site"><h3>Demandes du site <small>${dn.length} pas encore traitée(s)</small></h3>`+(dn.length?`<div class="grid three">${[['haute','🔥 Au plus vite','appeler aujourd\'hui'],['moyenne','📅 D\'ici 3 mois','devis ou visite'],['basse','💬 Se renseignent','envoyer les infos']].map(([p,t,s])=>{ const n=dn.filter(d=>(d.priorite||'basse')===p).length; return `<a class="tile" href="${SITE}/dashboard.html#demandes" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><span class="tn">${t}</span><b class="big">${n}</b><span class="tu">${s}</span></a>`; }).join('')}</div><p style="margin-top:8px">${lien(SITE+'/dashboard.html#demandes','Traiter les demandes','cta sm',true)}</p><p class="meta" style="margin-top:6px">Chaque carte dit quoi faire : appeler, préparer le devis, ou envoyer les infos en 1 clic (la relance part toute seule 10 jours après).</p>`:empty('Toutes les demandes du site sont traitées 👍'))+`</div>`;
+    h+=`<div class="sec" id="h-todo"><h3>Devis et comptes pros <small>${av.length+pr.length+ap.length+DATA.kbis.length} à faire</small></h3>`;
     if(!av.length && !pr.length && !ap.length && !DATA.kbis.length) h+=empty('Tout est à jour.');
     if(av.length) h+=`<p class="meta" style="margin:8px 0 6px"><b>Devis à valider</b></p><ul class="rows">${av.slice(0,8).map(d=>ligneDevis(d,', reçu le '+dateC(d.created_at))).join('')}</ul>`;
     if(pr.length) h+=`<p class="meta" style="margin:12px 0 6px"><b>Validés, à envoyer au client</b></p><ul class="rows">${pr.slice(0,8).map(d=>ligneDevis(d)).join('')}</ul>`;
     if(ap.length) h+=`<p class="meta" style="margin:12px 0 6px"><b>📞 Clients à appeler</b></p><ul class="rows">${ap.slice(0,8).map(d=>{ const t=d.demande?.contact?.telephone; return ligneDevis(d, t?', tél. '+esc(t):''); }).join('')}</ul>`;
-    if(DATA.kbis.length) h+=`<p class="meta" style="margin:12px 0 6px"><b>Kbis à valider</b></p><ul class="rows">${DATA.kbis.map(k=>`<li class="row line"><div><b>${esc(k.entreprise||k.nom)}</b><span class="meta">${esc(k.metier||'')}${k.metier?', ':''}demande du ${dateC(k.created_at)}</span></div>${lien(SITE+'/dashboard.html','Décider','cta sm',true)}</li>`).join('')}</ul>`;
+    if(DATA.kbis.length) h+=`<p class="meta" style="margin:12px 0 6px"><b>Kbis à valider</b></p><ul class="rows">${DATA.kbis.map(k=>`<li class="row line"><div><b>${esc(k.entreprise||k.nom)}</b><span class="meta">${esc(k.metier||'')}${k.metier?', ':''}demande du ${dateC(k.created_at)}</span></div>${lien(SITE+'/dashboard.html#pros','Décider','cta sm',true)}</li>`).join('')}</ul>`;
     h+=`</div>`;
     h+=`<div class="sec" id="h-pipe"><h3>Ventes <small>signé ce mois : ${euroD(signesMois().reduce((a,d)=>a+(+d.total_ttc||0),0))}</small></h3><div class="board">${Object.entries(STAGES).map(([st,[l,c]])=>{ const L=st==='accepte'?signesMois():devisSt(st);
       return `<div style="--c:${c}"><b>${L.length}</b><span>${l}${st==='accepte'?' (ce mois)':''}</span><span>${euroD(L.reduce((a,d)=>a+(+d.total_ttc||0),0))}</span></div>`; }).join('')}</div></div>`;
@@ -986,7 +1019,7 @@ function render(){
     h+=`<div class="sec"><h3>En construction</h3>`+(ce.length?`<ul class="rows">${ce.map(c=>`<li class="row line"><div><b>${esc(c.client_nom)}</b><span class="meta">${esc(ETAPE_TXT[c.etape]||'')}${c.commune?' · '+esc(c.commune):''}${c.kwc?' · '+nbFr(c.kwc)+' kWc':''}</span></div><button class="cta sm" type="button" data-chantier="${c.id}">Voir</button></li>`).join('')}</ul>`:empty('Aucun chantier en cours.'))+`<p style="margin-top:8px">${lien('chantiers.html','Ouvrir les chantiers','cta')}</p></div>`;
   }
   if(id==='enr'){
-    h+=`<div class="sec" id="h-prevus"><h3>Demandes de pose <small>clients qui veulent une installation</small></h3>`+(DATA.pose.length?`<ul class="rows">${DATA.pose.map(d=>{ const c=d.contact||{}; return `<li class="row line"><div><b>${esc(c.nom||c.telephone||'Client')}</b><span class="meta">${esc(c.commune||'')}${c.commune?', ':''}demande du ${dateC(d.created_at)}${c.telephone?', tél. '+esc(c.telephone):''}</span></div>${lien(SITE+'/dashboard.html','Voir','cta sm',true)}</li>`; }).join('')}</ul>`:empty('Aucune demande de pose pour le moment.'))+`</div>`;
+    h+=`<div class="sec" id="h-prevus"><h3>Demandes de pose <small>clients qui veulent une installation</small></h3>`+(DATA.pose.length?`<ul class="rows">${DATA.pose.map(d=>{ const c=d.contact||{}; return `<li class="row line"><div><b>${esc(c.nom||c.telephone||'Client')}</b><span class="meta">${esc(c.commune||'')}${c.commune?', ':''}demande du ${dateC(d.created_at)}${c.telephone?', tél. '+esc(c.telephone):''}</span></div>${c.telephone?`<a class="cta sm" href="tel:${esc(String(c.telephone).replace(/\s/g,''))}">📞 Appeler</a>`:lien(SITE+'/dashboard.html#demandes','Voir','cta sm',true)}</li>`; }).join('')}</ul><p class="meta" style="margin-top:6px">Après l'appel : cale la visite technique, puis crée le chantier depuis le devis signé.</p>`:empty('Aucune demande de pose pour le moment.'))+`</div>`;
     const sv=[...DATA.sav].sort((a,b)=>({urgent:0,normal:1,faible:2}[a.priorite]-{urgent:0,normal:1,faible:2}[b.priorite]));
     h+=`<div class="sec" id="h-sav"><h3>SAV <small>${savATraiter().length} à traiter</small></h3>`+(sv.length?`<ul class="rows">${sv.slice(0,8).map(x=>`<li class="row line ${x.priorite==='urgent'?'warn':''}"><div><b>${esc(x.nom||'Client')}</b><span class="meta">${x.priorite==='urgent'?'🔴 Urgent · ':''}${esc(x.diagnostic?.resume||x.numero)}${x.statut==='planifie'&&x.creneau?' · prévu le '+dateC(x.creneau):''}</span></div>${lien('sav.html?s='+x.id,'Ouvrir')}</li>`).join('')}</ul>`:empty('Aucune demande SAV en cours.'))+`<p style="margin-top:8px">${lien('sav.html','Ouvrir le SAV','ghost')}</p></div>`;
     const ce=chEnCours();
@@ -995,7 +1028,7 @@ function render(){
   pbody.innerHTML=h+'<div class="pad"></div>';
 }
 
-pbody.addEventListener('click',e=>{ const b=e.target.closest('[data-act]'); if(b&&b.dataset.act==='close') closePanel(); const ch=e.target.closest('[data-chantier]'); if(ch) ouvrirChantier(ch.dataset.chantier); });
+pbody.addEventListener('click',e=>{ const po=e.target.closest('[data-poste]'); if(po){ S.chantier=null; openZone(po.dataset.poste); return; } const b=e.target.closest('[data-act]'); if(b&&b.dataset.act==='close') closePanel(); const ch=e.target.closest('[data-chantier]'); if(ch) ouvrirChantier(ch.dataset.chantier); });
 
 /* Jeu : XP et missions */
 const toasts=document.getElementById('toasts');
@@ -1018,11 +1051,11 @@ function hud(){
 // Missions du jour : le matin, on note ce qu'il y a à faire ; chaque élément réglé fait avancer la mission
 function missions(){
   const jour=new Date().toLocaleDateString('en-CA');
-  const actuel={ valider:devisSt('brouillon').length, envoyer:devisSt('valide').length, appeler:aAppeler().length, kbis:DATA.kbis.length };
-  if(J.jour!==jour){ J.jour=jour; J.depart={...actuel}; J.fait={}; J.vu={}; }
+  const actuel={ site:demNouv().length, valider:devisSt('brouillon').length, envoyer:devisSt('valide').length, appeler:aAppeler().length, kbis:DATA.kbis.length, sav:savATraiter().length, recv:DATA.receptions };
+  if(J.jour!==jour || !J.depart || J.depart.site==null){ J.jour=jour; J.depart={...actuel}; J.fait={}; J.vu={}; }
   Object.keys(actuel).forEach(k=>{ if(actuel[k]>J.depart[k]) J.depart[k]=actuel[k]; }); // nouvelles arrivées dans la journée
-  const m=(id,t,k,h)=>({ id,t,h,z:'cedyan',n:J.depart[k],p:Math.max(0,J.depart[k]-actuel[k]) });
-  return [ m('m1','Valider les devis du comptoir','valider','todo'), m('m2','Envoyer les devis validés','envoyer','todo'), m('m3','Appeler les clients à relancer','appeler','todo'), m('m4','Décider pour les Kbis','kbis','todo') ];
+  const m=(id,t,k,h,z='cedyan')=>({ id,t,h,z,n:J.depart[k],p:Math.max(0,J.depart[k]-actuel[k]) });
+  return [ m('m0','Traiter les demandes du site','site','site'), m('m1','Valider les devis du comptoir','valider','todo'), m('m2','Envoyer les devis validés','envoyer','todo'), m('m3','Appeler les clients à relancer','appeler','todo'), m('m4','Décider pour les Kbis','kbis','todo'), m('m5','Planifier les SAV','sav','sav','enr'), m('m6','Ranger les livraisons','recv','recv','stock') ];
 }
 function refresh(){
   const ms=missions(); let done=0;
@@ -1086,9 +1119,17 @@ document.getElementById('form-co').addEventListener('submit',async(e)=>{
 document.getElementById('co-lien').addEventListener('click',async()=>{
   const em=document.getElementById('co-email').value.trim().toLowerCase(), msg=document.getElementById('co-msg');
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ msg.textContent="Saisis d'abord ton e-mail."; return; }
-  await sb.auth.signInWithOtp({ email:em, options:{ shouldCreateUser:false, emailRedirectTo:location.origin+location.pathname } });
-  msg.textContent='Si cette adresse a accès, un lien de connexion vient de partir.';
+  msg.textContent='Envoi…';
+  try{ await CedyanAcces.envoyer(em,'equipe',location.origin+location.pathname); }catch(e){ msg.textContent='Envoi impossible, réessaie dans une minute.'; return; }
+  msg.textContent='Si cette adresse a accès, un code à 6 chiffres vient de partir. Tape-le ici :';
+  const z=document.getElementById('co-code-zone'); z.hidden=false; z.style.display='grid'; document.getElementById('co-code').focus();
 });
+document.getElementById('co-code-ok').addEventListener('click',async()=>{
+  const msg=document.getElementById('co-msg');
+  try{ await CedyanAcces.verifierCode(sb,document.getElementById('co-email').value,document.getElementById('co-code').value); msg.textContent=''; ecranCo.hidden=true; QGMotDePasse.proposer(sb); demarrer(); }
+  catch(e){ msg.textContent=e.message; }
+});
+if(CedyanAcces.aUnJeton) CedyanAcces.proposerJeton(sb,()=>{ ecranCo.hidden=true; QGMotDePasse.proposer(sb); demarrer(); });
 document.getElementById('btnNotifs').addEventListener('click',()=>{ menuAct.classList.remove('ouvert'); window.QGNotifs && QGNotifs.ouvrir(sb); });
 /* Une fois les notifications activées sur l'appareil, le bouton disparaît */
 async function majBtnNotifs(){ const b=document.getElementById('btnNotifs'); b.hidden=!!(window.QGNotifs && await QGNotifs.actives()); }
@@ -1109,11 +1150,13 @@ function journee(forcer){
     [savUrgent().length,'SAV urgent à rappeler','SAV urgents à rappeler',savUrgent().map((x)=>x.nom).slice(0,3).join(', '),'sav.html',true],
     [retard.length,'paiement en retard','paiements en retard',retard.length?euroR(retard)+' à récupérer':'','paiements.html',true],
     [DATA.rdv.length+savJour.length+duJour.length,'rendez-vous aujourd\'hui','rendez-vous aujourd\'hui',[...DATA.rdv.map((r)=>(r.heure_debut?String(r.heure_debut).slice(0,5).replace(':','h')+' ':'')+r.titre),...savJour.map((x)=>'SAV '+(x.nom||'')),...duJour.map((c)=>(c.date_pose===auj?'Pose ':'Visite ')+c.client_nom)].slice(0,3).join(' · '),'agenda.html'],
+    [demPrio('haute').length,'demande du site à rappeler vite','demandes du site à rappeler vite',demPrio('haute').map((d)=>d.contact?.nom||'').filter(Boolean).slice(0,3).join(', '),SITE+'/dashboard.html#demandes',true],
+    [demNouv().length-demPrio('haute').length,'autre demande du site à traiter','autres demandes du site à traiter','Chaque carte dit quoi faire',SITE+'/dashboard.html#demandes'],
     [devisSt('brouillon').length,'devis à vérifier et valider','devis à vérifier et valider','Préparés tout seuls depuis le site','devis.html'],
     [devisSt('valide').length,'devis validé à envoyer','devis validés à envoyer','','devis.html'],
     [aAppeler().length,'client à appeler','clients à appeler','Devis envoyés sans réponse','devis.html'],
     [savATraiter().length-savUrgent().length,'demande SAV à planifier','demandes SAV à planifier','','sav.html'],
-    [DATA.kbis.length,'compte pro à valider (Kbis)','comptes pros à valider (Kbis)',DATA.kbis.map((k)=>k.entreprise||k.nom).slice(0,3).join(', '),'https://cedyan-energy.net/dashboard.html'],
+    [DATA.kbis.length,'compte pro à valider (Kbis)','comptes pros à valider (Kbis)',DATA.kbis.map((k)=>k.entreprise||k.nom).slice(0,3).join(', '),'https://cedyan-energy.net/dashboard.html#pros'],
     [DATA.receptions,'livraison à ranger dans le stock','livraisons à ranger dans le stock','','stock.html?v=reception'],
   ].filter((l)=>l[0]>0);
   const prenom=((S.moi&&S.moi.nom)||'Yann').split(' ')[0];

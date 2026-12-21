@@ -155,9 +155,19 @@ function info(t, err) { etat.hidden = !t; etat.textContent = t || ""; etat.class
 const L = { articles: [], receptions: [], commandes: [], mouv: [] };
 let onglet = new URLSearchParams(location.search).get("v") || "stock", filtre = "tout", cherche = "", ouvert = null;
 
+// Supabase renvoie 1000 lignes au maximum par appel : on lit le stock par paquets pour ne rien oublier
+async function toutLeStock() {
+  let tout = [];
+  for (let i = 0; i < 20; i++) {
+    const { data, error } = await sb.from("stock_vue").select("*").order("libelle").order("ref").range(i * 1000, i * 1000 + 999);
+    if (error) return { data: null, error };
+    tout = tout.concat(data || []); if (!data || data.length < 1000) break;
+  }
+  return { data: tout, error: null };
+}
 async function charger() {
   const [a, r, c, m] = await Promise.all([
-    sb.from("stock_vue").select("*").order("libelle").limit(5000),
+    toutLeStock(),
     sb.from("stock_receptions").select("*").eq("statut", "a_valider").order("created_at", { ascending: false }),
     sb.from("commandes_fournisseur").select("*").in("statut", ["brouillon", "envoyee"]).order("created_at", { ascending: false }),
     sb.from("stock_mouvements").select("*").order("created_at", { ascending: false }).limit(100),
@@ -179,10 +189,10 @@ function rendre() {
   document.getElementById("kpis").innerHTML = k.map(([o, t, v, c, s]) => `<button class="kpi ${(o === "commandes" || o === "reception") && +v ? "chaud" : ""}" style="--k:${c}" data-ko="${o}"><span>${t}</span><b>${v}</b><small>${esc(s)}</small></button>`).join("");
   document.querySelectorAll("[data-ko]").forEach((b) => (b.onclick = () => { onglet = b.dataset.ko; history.replaceState(null, "", "?v=" + onglet); rendre(); }));
   app.innerHTML = `<div class="onglets" role="tablist">
-    ${[["stock", "Stock"], ["reception", "Réception", L.receptions.length], ["commandes", "À commander", nA], ["mouvements", "Mouvements"]].map(([k, l, n]) => `<button class="onglet" role="tab" data-o="${k}" aria-selected="${onglet === k}">${l}${n ? `<b>${n}</b>` : ""}</button>`).join("")}
+    ${[["stock", "Stock"], ["reception", "Réception", L.receptions.length], ["commandes", "À commander", nA], ["mouvements", "Mouvements"], ["inventaire", "📋 Inventaire", Object.keys(INV.lire()).length]].map(([k, l, n]) => `<button class="onglet" role="tab" data-o="${k}" aria-selected="${onglet === k}">${l}${n ? `<b>${n}</b>` : ""}</button>`).join("")}
   </div><div id="zone"></div>`;
   app.querySelectorAll("[data-o]").forEach((b) => (b.onclick = () => { onglet = b.dataset.o; history.replaceState(null, "", "?v=" + onglet); rendre(); }));
-  ({ stock: vueStock, reception: vueReception, commandes: vueCommandes, mouvements: vueMouvements })[onglet]();
+  (({ stock: vueStock, reception: vueReception, commandes: vueCommandes, mouvements: vueMouvements, inventaire: vueInventaire })[onglet] || vueStock)();
 }
 
 /* ---------- Stock : réel, réservé, disponible ---------- */
@@ -353,6 +363,49 @@ function vueCommandes() {
   }));
   z.querySelectorAll("[data-env]").forEach((b) => (b.onclick = async () => { await sb.from("commandes_fournisseur").update({ statut: "envoyee", envoyee_le: new Date().toISOString() }).eq("id", b.dataset.env); await charger(); vueCommandes(); }));
   z.querySelectorAll("[data-ann]").forEach((b) => (b.onclick = async () => { if (!confirm("Annuler cette commande ?")) return; await sb.from("commandes_fournisseur").update({ statut: "annulee" }).eq("id", b.dataset.ann); await charger(); vueCommandes(); }));
+}
+
+/* ---------- Inventaire de fin d'année ----------
+   On compte rayon par rayon, le QG note les quantités sur l'appareil et montre les écarts.
+   Rien n'est écrit dans Dolibarr ici : à la fin, on télécharge le fichier des écarts. */
+const INV = {
+  cle: "qg-inventaire-" + new Date().getFullYear(),
+  lire() { try { return JSON.parse(localStorage.getItem(this.cle) || "{}"); } catch { return {}; } },
+  ecrire(o) { try { localStorage.setItem(this.cle, JSON.stringify(o)); } catch {} },
+};
+let invCherche = "", invFiltre = "a_compter";
+function vueInventaire() {
+  const z = document.getElementById("zone"), cpt = INV.lire();
+  const faits = L.articles.filter((a) => cpt[a.ref] != null), ecarts = faits.filter((a) => Number(cpt[a.ref]) !== Number(a.reel));
+  const q = invCherche.toLowerCase();
+  const liste = L.articles.filter((a) => (invFiltre === "a_compter" ? cpt[a.ref] == null : invFiltre === "ecarts" ? cpt[a.ref] != null && Number(cpt[a.ref]) !== Number(a.reel) : true) && (!q || (a.libelle + " " + a.ref).toLowerCase().includes(q)));
+  const pc = L.articles.length ? Math.round(faits.length / L.articles.length * 100) : 0;
+  z.innerHTML = `<section class="carte"><h2>📋 Inventaire ${new Date().getFullYear()}</h2>
+    <p class="meta">1. Cherche le produit (ou scanne sa référence). 2. Tape la quantité comptée, puis Entrée. 3. À la fin, télécharge le fichier des écarts pour Dolibarr.<br>Les comptages restent sur cet appareil : rien ne change dans Dolibarr tant que tu n'importes pas le fichier.</p>
+    <div style="background:var(--trait);border-radius:999px;height:12px;margin:12px 0 6px;overflow:hidden"><div style="height:100%;width:${pc}%;background:var(--vert-2)"></div></div>
+    <p class="meta"><b>${faits.length} / ${L.articles.length}</b> produits comptés (${pc} %) · <b>${ecarts.length}</b> écart(s)</p>
+    <div class="outils" style="margin-top:10px"><button class="btn vert petit" id="inv-csv" ${faits.length ? "" : "disabled"}>⬇️ Télécharger les écarts (CSV)</button><button class="btn petit" id="inv-tout" ${faits.length ? "" : "disabled"}>⬇️ Tout le comptage (CSV)</button><button class="btn petit" id="inv-raz">Recommencer à zéro</button></div></section>
+    <div class="outils"><input type="search" id="inv-q" placeholder="Chercher un produit ou une référence" value="${esc(invCherche)}">
+    ${[["a_compter", "À compter"], ["ecarts", "Écarts"], ["tout", "Tout"]].map(([k, l]) => `<button class="puce" data-if="${k}" aria-pressed="${invFiltre === k}">${l}</button>`).join("")}</div>
+    <table class="tab"><thead><tr><th>Produit</th><th class="n">Dolibarr</th><th class="n">Compté</th></tr></thead><tbody>
+    ${liste.slice(0, 200).map((a) => { const c = cpt[a.ref], e = c != null && Number(c) !== Number(a.reel);
+      return `<tr class="${e ? "alerte" : ""}"><td><b>${esc(a.libelle)}</b><div class="ref">${esc(a.ref)}${e ? ` · écart ${Number(c) - Number(a.reel) > 0 ? "+" : ""}${nb(Number(c) - Number(a.reel))}` : ""}</div></td><td class="n">${nb(a.reel)}</td>
+      <td class="n"><input class="inv-n" data-ref="${esc(a.ref)}" inputmode="decimal" value="${c ?? ""}" placeholder="?" style="width:80px;text-align:right;border:1.5px solid var(--trait);border-radius:10px;padding:6px 8px;font:inherit"></td></tr>`; }).join("") || `<tr><td colspan="3" class="vide">${invFiltre === "a_compter" ? "✅ Tout est compté !" : "Aucun produit."}</td></tr>`}
+    </tbody></table>${liste.length > 200 ? `<p class="meta">200 premiers produits affichés : cherche pour trouver les autres.</p>` : ""}`;
+  const qi = document.getElementById("inv-q"); qi.oninput = () => { invCherche = qi.value; clearTimeout(qi.t); qi.t = setTimeout(() => { vueInventaire(); const n = document.getElementById("inv-q"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
+  z.querySelectorAll("[data-if]").forEach((b) => (b.onclick = () => { invFiltre = b.dataset.if; vueInventaire(); }));
+  z.querySelectorAll(".inv-n").forEach((i) => {
+    const garder = () => { const o = INV.lire(), v = i.value.trim().replace(",", "."); if (v === "") delete o[i.dataset.ref]; else if (!isNaN(Number(v))) o[i.dataset.ref] = Number(v); else return info("Quantité invalide", true); INV.ecrire(o); };
+    i.onchange = garder;
+    i.onkeydown = (e) => { if (e.key === "Enter") { garder(); info("Noté"); const q = document.getElementById("inv-q"); vueInventaire(); (invCherche ? document.getElementById("inv-q") : document.querySelector(".inv-n"))?.focus(); } };
+  });
+  const csv = (lignes, nom) => {
+    const t = "\ufeff" + ["Référence;Produit;Quantité Dolibarr;Quantité comptée;Écart", ...lignes.map((a) => [a.ref, a.libelle, a.reel, cpt[a.ref], Number(cpt[a.ref]) - Number(a.reel)].map((x) => `"${String(x ?? "").replace(/"/g, '""')}"`).join(";"))].join("\n");
+    const u = URL.createObjectURL(new Blob([t], { type: "text/csv;charset=utf-8" })), l = document.createElement("a"); l.href = u; l.download = nom; l.click(); setTimeout(() => URL.revokeObjectURL(u), 1000);
+  };
+  document.getElementById("inv-csv").onclick = () => csv(ecarts, `inventaire-ecarts-${new Date().toLocaleDateString("en-CA")}.csv`);
+  document.getElementById("inv-tout").onclick = () => csv(faits, `inventaire-complet-${new Date().toLocaleDateString("en-CA")}.csv`);
+  document.getElementById("inv-raz").onclick = () => { if (confirm("Effacer tous les comptages de cet appareil et recommencer l'inventaire ?")) { INV.ecrire({}); vueInventaire(); } };
 }
 
 /* ---------- Mouvements ---------- */
