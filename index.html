@@ -270,6 +270,106 @@ canvas{touch-action:none}
 #journee .j-bas button,#journee .j-bas a{flex:1 1 200px;min-height:54px;border-radius:999px;font:inherit;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;text-decoration:none}
 #journee .j-magasin{background:#fbbb10;border:0;color:#16241a}
 #journee .j-sec{background:#fff;border:2px solid #dfe7e0;color:#16241a}
+/* ===== Écran de poste : plein écran, une étape à la fois =====
+   Toujours en clair, même si l'ordinateur est en mode sombre : on fixe nos propres couleurs ici.
+   Tons Cedyan : vert profond, jaune soleil, fond sable clair. */
+#panel{--ink:#17261C;--ink-2:#5F6B62;--sable:#F6F5EF;--trait:#E6E3D8;--vert:#14551f;--soleil:#F5B700;color-scheme:light;color:var(--ink);
+  left:0;right:0;top:0;bottom:0;height:auto!important;padding-top:env(safe-area-inset-top,0px);z-index:20;box-shadow:none;width:auto;border-radius:0;border:0;transform:translateY(calc(100% + 120px));overflow:hidden;display:flex;flex-direction:column;background:var(--sable)}
+#panel.open{transform:none}
+#panel *{scrollbar-width:thin;scrollbar-color:#CFCBBE transparent}
+#panel ::-webkit-scrollbar{width:8px;height:8px}#panel ::-webkit-scrollbar-thumb{background:#CFCBBE;border-radius:8px}#panel ::-webkit-scrollbar-track{background:transparent}
+#pbody{display:flex;flex-direction:column;min-height:0;flex:1}
+.p-head{display:flex;align-items:center;gap:14px;padding:10px 20px;background:#fff;border-bottom:1px solid var(--trait);position:static;color:var(--ink)}
+.p-head .x{display:inline-flex;align-items:center;gap:4px;margin:0;width:auto;height:40px;padding:0 14px 0 8px;border:0;border-radius:12px;background:transparent;color:var(--ink);font:inherit;font-weight:800;font-size:14.5px;cursor:pointer}
+.p-head .x:hover{background:var(--sable)}
+.postes{display:flex;gap:4px;padding:4px;margin:0;position:static;background:var(--sable);border-radius:14px;flex-wrap:nowrap}
+.postes button{display:inline-flex;align-items:center;gap:8px;border:0;background:transparent;color:var(--ink-2);border-radius:10px;padding:8px 14px;font:inherit;font-size:14px;font-weight:800;cursor:pointer;white-space:nowrap}
+.postes button i{width:9px;height:9px;border-radius:50%;background:var(--pc)}
+.postes button:hover{color:var(--ink)}
+.postes button[aria-current="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(23,38,28,.12)}
+.postes b{min-width:20px;padding:1px 6px;border-radius:999px;background:#E9E6DA;color:var(--ink-2);font-size:11.5px;text-align:center}
+.postes button[aria-current="true"] b{background:var(--pc);color:#fff}
+.p-act{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-2);min-width:0}
+.p-act>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.p-act b{color:var(--ink)}
+.b1,.b2{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 16px;border-radius:12px;font:inherit;font-size:14px;font-weight:800;text-decoration:none;cursor:pointer;border:0;white-space:nowrap;transition:background .15s,box-shadow .15s}
+.b1{background:var(--zc,#1F4AA8);color:#fff;box-shadow:0 1px 2px rgba(0,0,0,.12)}.b1:hover{filter:brightness(1.07)}
+.b2{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--trait)}.b2:hover{background:var(--sable)}
+.b1.ico,.b2.ico{width:40px;padding:0}
+.b1:disabled,.b2:disabled{opacity:.6;cursor:wait}
+.onglets{display:flex;flex-wrap:wrap;gap:0 2px;padding:0 20px;background:#fff;border-bottom:1px solid var(--trait)}
+.onglets button{display:inline-flex;align-items:center;gap:8px;border:0;background:none;color:var(--ink-2);font:inherit;font-size:14.5px;font-weight:700;padding:13px 10px 12px;border-bottom:2.5px solid transparent;cursor:pointer;white-space:nowrap}
+.onglets button:hover{color:var(--ink)}
+.onglets button[aria-selected="true"]{color:var(--ink);font-weight:800;border-bottom-color:var(--zc,#1F4AA8)}
+.onglets b{min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:#EFECE2;color:var(--ink-2);display:inline-grid;place-items:center;font-size:12px;font-weight:800}
+.onglets button[aria-selected="true"] b{background:var(--zc,#1F4AA8);color:#fff}
+.onglets b.zero{background:transparent;color:#A6A08F}
+.cols{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:20px 20px 32px}
+.col{display:block;max-width:1320px;margin:0 auto}
+.col[hidden]{display:none}
+.col-h{display:none}
+.col-a{margin:0 0 16px;font-size:14px;color:var(--ink-2);line-height:1.45}
+.col-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;align-items:stretch}
+.col-l>.ct-b,.col-l>.vide{grid-column:1/-1}
+.col-l>.ct-b .b1{flex:none;padding:0 22px}
+/* Liste des prix Dolibarr */
+#h-prix .col-l{grid-template-columns:1fr;gap:0;background:#fff;border:1px solid var(--trait);border-radius:16px;overflow:hidden}
+.lp,.lp-tete{display:grid;grid-template-columns:minmax(0,1fr) 120px 140px 230px;gap:16px;align-items:center;padding:12px 18px;border-bottom:1px solid #F0EDE4}
+.lp:last-child{border-bottom:0}.lp:hover{background:#FBFAF6}
+.lp-tete{background:#FBFAF6;font-size:12px;font-weight:800;color:var(--ink-2);text-transform:uppercase;letter-spacing:.04em;padding:10px 18px}
+.lp-tete span:last-child{text-align:right}.lp-tete .b1{text-transform:none;letter-spacing:0;min-height:36px}
+.lp-nom{min-width:0}.lp-nom b{display:block;font-size:14.5px;font-weight:700;color:var(--ink);line-height:1.3}.lp-nom small{font-size:12px;color:#8C8778}
+.lp-a{font-size:14px;color:#8C8778}.lp-a s{color:#8C8778}
+.lp-n{display:flex;align-items:center;gap:8px}.lp-n b{font-size:15.5px;color:var(--ink)}.lp-n .up{color:#C2410C;font-size:11px}.lp-n .down{color:#15803D;font-size:11px}
+.lp-b{display:flex;gap:6px;justify-content:flex-end}
+.lp-b .b1{min-height:36px;padding:0 14px;background:#fff;color:var(--zc,#1F4AA8);box-shadow:inset 0 0 0 1.5px currentColor}.lp-b .b1:hover{background:var(--zc,#1F4AA8);color:#fff;filter:none}
+.lp-b .b2{min-height:36px;padding:0 10px;box-shadow:none;background:transparent;color:var(--ink-2);font-weight:700}.lp-b .b2:hover{color:var(--ink);background:var(--sable)}
+/* Cartes */
+.ct{background:#fff;border:1px solid var(--trait);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;box-shadow:0 1px 2px rgba(23,38,28,.04);position:relative;color:var(--ink);transition:box-shadow .15s,transform .15s}
+.ct:hover{box-shadow:0 6px 20px -8px rgba(23,38,28,.18)}
+.ct::before{content:"";position:absolute;left:16px;top:0;width:28px;height:3px;border-radius:0 0 3px 3px;background:transparent}
+.ct--haute::before{background:#EA580C}.ct--moyenne::before{background:var(--soleil)}.ct--basse::before{background:#D9D5C8}
+.ct-h{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.ct-h b{font-size:15.5px;color:var(--ink);line-height:1.25}
+.ct-age{font-size:12px;color:#8C8778;white-space:nowrap}
+.ct-meta{margin:-6px 0 0;font-size:13px;color:var(--ink-2);line-height:1.35}
+.ct-tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:#F2F0E8;color:#4A5249}
+.tag--haute{background:#FFF1E6;color:#B4410C}.tag--haute::before{content:"";width:6px;height:6px;border-radius:50%;background:#EA580C}
+.tag--moyenne{background:#FFF7DB;color:#7A5A00}.tag--basse{background:#F2F0E8;color:#5F6B62}
+.ct-r{margin:0;font-size:13.5px;color:#4A5249;line-height:1.4}
+.ct-e{margin:0;font-size:13.5px;font-weight:600;color:var(--ink);line-height:1.4;background:#F8F6EE;border-radius:10px;padding:9px 11px}
+.ct-b{display:flex;gap:8px;flex-wrap:nowrap;align-items:center;margin-top:auto;padding-top:2px}
+.ct-b .b1{flex:1 1 0;min-width:0;padding:0 12px;overflow:hidden;text-overflow:ellipsis}.ct-b .b2{flex:none}
+.ct-b--2{flex-wrap:wrap}.ct-b--2 .b1,.ct-b--2 .b2{flex:1 1 auto}
+.prix-l{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:0;font-size:14px;color:var(--ink-2)}.prix-l s{color:#8C8778}.prix-l b{font-size:17px;color:var(--ink)}
+.ct-plus{position:relative}.ct-plus summary{list-style:none;cursor:pointer;width:40px;height:40px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--trait);display:grid;place-items:center;font-weight:800;color:var(--ink)}
+.ct-plus summary:hover{background:var(--sable)}
+.ct-plus summary::-webkit-details-marker{display:none}
+.ct-plus>div{position:absolute;right:0;bottom:46px;z-index:5;background:#fff;border-radius:14px;box-shadow:0 14px 40px rgba(23,38,28,.22);padding:6px;display:grid;min-width:220px}
+.ct-plus>div button{border:0;background:none;text-align:left;padding:10px 12px;border-radius:10px;font:inherit;font-size:14px;color:var(--ink);cursor:pointer}.ct-plus>div button:hover{background:var(--sable)}
+.vide{margin:0;color:#8C8778;font-size:14px;text-align:center;padding:28px 12px;border:1.5px dashed #DAD6C9;border-radius:16px;line-height:1.5;background:rgba(255,255,255,.5)}
+.pas{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:2px 0}
+.pas span{height:6px;border-radius:6px;background:#ECE9DF}.pas span.fait{background:#7FD0C6}.pas span.ici{background:#0E9C8F}
+.pas-l{margin:0;font-size:13px;font-weight:700;color:#0b7a70}
+.etapes{display:none}
+.gros{margin:0;font-size:26px;font-weight:800;color:var(--ink)}
+#fen{position:fixed;inset:0;z-index:40;background:rgba(20,33,61,.45);display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top,0px)) 12px 12px}
+#fen[hidden]{display:none}
+.fen-barre{display:flex;align-items:center;gap:12px;background:#14213D;color:#fff;border-radius:18px 18px 0 0;padding:8px 10px}
+.fen-barre button{border:0;background:#F5B700;color:#14213D;font:inherit;font-weight:800;border-radius:12px;min-height:42px;padding:0 16px;cursor:pointer}
+.fen-barre b{flex:1;font-size:17px}.fen-barre a{color:#fff;text-decoration:none;font-size:20px;padding:0 10px}
+#fen-frame{flex:1;border:0;width:100%;background:#fff;border-radius:0 0 18px 18px}
+body.fen-ouverte .missions,body.fen-ouverte .nav-bas{display:none}
+@media (max-width:760px){
+  .p-head{flex-wrap:wrap;gap:8px;padding:8px 10px}.p-head .x span{display:none}.p-head .x{padding:0 8px}
+  .postes{flex:1;min-width:0;overflow-x:auto}.postes button{padding:7px 10px;font-size:13px}
+  .p-act{order:3;width:100%;margin:0;flex-wrap:wrap;gap:8px}.p-act>span{width:100%}.p-act .b1,.p-act .b2{flex:1}
+  .onglets{flex-wrap:nowrap;overflow-x:auto;padding:0 10px}.onglets button{flex:none;font-size:14px}
+  .cols{padding:14px 12px calc(24px + env(safe-area-inset-bottom,0px))}
+  .col-l{grid-template-columns:1fr}
+  .lp,.lp-tete{grid-template-columns:1fr auto;gap:6px 12px}.lp-tete span:nth-child(2),.lp-tete span:nth-child(3){display:none}
+  .lp-nom{grid-column:1/-1}.lp-b{grid-column:1/-1;justify-content:stretch}.lp-b button{flex:1}
+  #fen{padding:env(safe-area-inset-top,0px) 0 0}.fen-barre{border-radius:0}#fen-frame{border-radius:0}
+}
 </style>
 </head>
 <body>
@@ -319,6 +419,7 @@ canvas{touch-action:none}
   <a href="sav.html"><span aria-hidden="true">🛠️</span>SAV</a>
 </nav>
 <aside id="panel" aria-hidden="true" aria-labelledby="ptitle"><div id="pbody"></div></aside>
+<section id="fen" hidden aria-label="Fenêtre"><div class="fen-barre"><button type="button" id="fen-fermer">← Retour</button><b id="fen-titre"></b><a id="fen-neuf" href="#" target="_blank" rel="noopener" title="Ouvrir dans un nouvel onglet">↗</a></div><iframe id="fen-frame" title="Page du QG"></iframe></section>
 <p class="hint" id="hint">Les points orange demandent ton attention. Clique dessus pour voir.</p>
 <div id="toasts" aria-live="polite"></div>
 <section class="connexion" id="connexion" hidden>
@@ -358,7 +459,7 @@ const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const euroD = (n) => (Number(n) || 0).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 const dateC = (d) => d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "";
 const S = { open:null, cyclone:false, moi:null };
-const DATA = { demandes:[], devis:[], kbis:[], produits:[], pose:[], stock:[], receptions:0, sav:[], chantiers:[], impayes:[], rdv:[] };
+const DATA = { demandes:[], devis:[], kbis:[], produits:[], pose:[], stock:[], receptions:0, sav:[], chantiers:[], impayes:[], rdv:[], aValider:[], prix:[] };
 
 // Le stock est rangé par familles du catalogue (les quantités arriveront avec l'étape Stock)
 const BAIES = {
@@ -399,8 +500,8 @@ async function parPaquets(fn) {
 }
 async function charger() {
   const [dm, dv, kb, pr, st, rc, sv, ch] = await Promise.all([
-    sb.from("demandes").select("id,created_at,type,statut,contact,installateur,profil,pour_quand,priorite,message").order("created_at", { ascending: false }).limit(300),
-    sb.from("devis").select("id,numero,statut,total_ttc,created_at,envoye_le,accepte_le,valide_jusqu,a_appeler,vu_le,demande:demandes(contact)").order("created_at", { ascending: false }).limit(500),
+    sb.from("demandes").select("id,created_at,type,statut,contact,installateur,profil,pour_quand,priorite,message,reponses,panier").order("created_at", { ascending: false }).limit(300),
+    sb.from("devis").select("id,demande_id,numero,statut,total_ttc,created_at,envoye_le,accepte_le,valide_jusqu,a_appeler,vu_le,demande:demandes(contact)").order("created_at", { ascending: false }).limit(500),
     sb.from("comptes_pro").select("id,entreprise,nom,metier,statut,created_at").eq("statut", "en_attente").order("created_at"),
     parPaquets(() => sb.from("produits").select("id,cat,actif,produits_prive(dispo)").order("id")),
     parPaquets(() => sb.from("stock_vue").select("ref,libelle,cat,reel,reserve,disponible,seuil_alerte,en_alerte").order("ref")),
@@ -410,10 +511,16 @@ async function charger() {
   ]);
   DATA.chantiers = ch.error ? [] : (ch.data || []);
   const aujd = new Date().toLocaleDateString('en-CA');
-  const [fi, ag] = await Promise.all([
+  const [fi, ag, va, px] = await Promise.all([
     sb.from("factures").select("id,client_nom,reste_a_payer,echeance,statut").eq("statut", "impayee").limit(500),
     sb.from("agenda").select("id,type,titre,jour,heure_debut,fait").eq("jour", aujd).limit(50),
+    // Relances proposées par le robot : rien ne part sans l'accord de Yann
+    sb.from("agenda").select("id,titre,jour,notes,created_at").eq("fait", false).like("notes", "valider-relance%").order("jour").limit(100),
+    // Prix publics lus dans Dolibarr qui diffèrent du QG : Yann décide
+    sb.from("prix_dolibarr").select("produit_id,ref_dolibarr,libelle,prix_dolibarr,prix_qg,vu_le,produits(nom)").eq("statut", "a_valider").order("vu_le", { ascending: false }).limit(1000),
   ]);
+  DATA.prix = px.error ? [] : (px.data || []);
+  DATA.aValider = va.error ? [] : (va.data || []);
   DATA.impayes = fi.error ? [] : (fi.data || []); DATA.rdv = ag.error ? [] : (ag.data || []).filter((x) => !x.fait);
   DATA.sav = sv.error ? [] : (sv.data || []);
   const err = [dm, dv, kb, pr].find((r) => r.error); if (err) throw err.error;
@@ -445,7 +552,7 @@ const HOT = {
 };
 const TODO = { sav:()=>savATraiter().length>0, recv:()=>DATA.receptions>0, demandes:()=>devisSt('brouillon').length>0 || devisSt('valide').length>0, kbis:()=>DATA.kbis.length>0, prevus:()=>DATA.pose.length>0 };
 const needs = id => HOT[id].alert() || (TODO[id] ? TODO[id]() : false);
-const HOTSEC = {pv:'stock', ond:'stock', bat:'stock', small:'stock', recv:'recv', demandes:'site', kbis:'todo', pipe:'pipe', prevus:'prevus', encours:'chantiers', sav:'sav', quartier:'quartier'};
+const HOTSEC = {pv:'stock', ond:'stock', bat:'stock', small:'stock', recv:'recv', demandes:'site', kbis:'kbis', pipe:'pipe', prevus:'prevus', encours:'chantiers', sav:'sav', quartier:'quartier'};
 
 /* =============== Three.js =============== */
 const canvas = document.getElementById('c');
@@ -612,7 +719,7 @@ function etiquettesMaisons(){
   });
   maisonEls.forEach((el,id)=>{ if(!vus.has(id)){ el.remove(); maisonEls.delete(id); } });
 }
-function ouvrirChantier(id){ S.chantier=id; if(S.open==='quartier'){ render(); panel.scrollTop=0; } else openZone('quartier','fiche'); }
+function ouvrirChantier(id){ S.chantier=id; S.onglet=S.onglet||{}; S.onglet.quartier='fiche'; if(S.open==='quartier'){ render(); panel.scrollTop=0; } else openZone('quartier','fiche'); }
 
 const ville=grp(scene);
 (function construireVille(){
@@ -940,12 +1047,13 @@ const panel=document.getElementById('panel'), pbody=document.getElementById('pbo
 const mBox=document.getElementById('missions'), mBtn=document.getElementById('btnMissions'); let mWasOpen=null;
 function openZone(id,hot){
   if(id!=='quartier' && hot!=='fiche') S.chantier=null;
-  const first=!S.open; S.open=id; panel.style.setProperty('--zc',ZONES[id].css); render();
+  const first=!S.open; S.open=id; panel.style.setProperty('--zc',ZONES[id].css);
+  if(hot){ S.onglet=S.onglet||{}; S.onglet[id]=HOTSEC[hot]||hot; }
+  render();
   panel.classList.add('open'); panel.setAttribute('aria-hidden','false'); focusZone(id); hideHint();
   if(first){ mWasOpen=!mBox.hidden; mBox.hidden=true; syncMissionBtn(); }
   requestAnimationFrame(()=>{
-    if(hot){ const el=(document.getElementById('h-'+(HOTSEC[hot]||hot))||document.getElementById('h-todo')); if(el){ el.scrollIntoView({block:'start',behavior:REDUCED?'auto':'smooth'}); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } }
-    else panel.scrollTop=0;
+    const cc=pbody.querySelector('.cols'); if(cc) cc.scrollTop=0;
     if(first){ const x=panel.querySelector('.x'); if(x) x.focus({preventScroll:true}); }
   });
 }
@@ -954,81 +1062,231 @@ function closePanel(){
   if(!S.libre){ goal.target.set(vueGenerale.x,0,0); goal.zoom=vueGenerale.zoom; } if(mWasOpen && !MOBILE()){ mBox.hidden=false; syncMissionBtn(); }
   if(was) labelEls[was].focus({preventScroll:true});
 }
-const POSTES=[['stock','📦 Stock'],['cedyan','🏪 Cedyan'],['enr','🔧 ENR'],['quartier','🏡 Chantiers']];
-const AIDE={stock:"Ici : les quantités (mises à jour depuis Dolibarr chaque heure), les livraisons à ranger et l'inventaire.",
-  cedyan:"Ici : la vente de matériel. Les demandes du site, les devis à valider et envoyer, les clients à rappeler, les comptes pros.",
-  enr:"Ici : la main-d'œuvre. Les demandes de pose, le SAV et les chantiers en cours.",
-  quartier:"Ici : une maison par chantier. Touche une maison pour voir où il en est."};
-const head=z=>`<header class="p-head"><div><h2 id="ptitle">${z.name}</h2><p>${AIDE[S.open]||z.sub}</p></div><button class="x" data-act="close" aria-label="Fermer">✕</button></header>
-  <nav class="postes" aria-label="Changer de poste">${POSTES.map(([k,l])=>{ const n=aFaireZone(k); return `<button type="button" data-poste="${k}" aria-current="${S.open===k}">${l}${n?`<b>${n}</b>`:''}</button>`; }).join('')}</nav>`;
-// Nombre de choses à faire par poste, pour la pastille du sélecteur
+/* ====== Postes : un écran clair par poste, des colonnes « à faire », un bouton par carte ====== */
+const POSTES=[['stock','📦 Stock'],['cedyan','🏪 Cedyan'],['enr','🔧 ENR Pose'],['quartier','🏡 Chantiers']];
+const AIDE={stock:"Les quantités viennent de Dolibarr (mise à jour chaque heure). Ici : ranger les livraisons, commander, faire l'inventaire.",
+  cedyan:"La vente de matériel. Un onglet par étape : on traite la demande, on valide le devis, on l'envoie, on suit le client.",
+  enr:"La main-d'œuvre. Un onglet par étape : les demandes de pose, le SAV, puis les chantiers étape par étape.",
+  quartier:"Une maison par chantier. Les maisons en travaux sont celles à suivre."};
+const TYPE_D={devis:['🧾','Devis'],questionnaire:['📝','Questionnaire'],contact:['✉️','Message'],'pack-cyclone':['🌀','Pack cyclone']};
+const PRIO_D={haute:['🔥','Au plus vite','haute'],moyenne:['📅',"D'ici 3 mois",'moyenne'],basse:['💬','Se renseigne','basse']};
+const ORDRE_P={haute:0,moyenne:1,basse:2};
+const telDe=d=>String((d.contact||{}).telephone||'').replace(/\s/g,'');
+const cleP=d=>{ const c=d.contact||{}, t=String(c.telephone||'').replace(/\D/g,'').slice(-9); return t.length>=9?'t'+t:c.email?'e'+String(c.email).toLowerCase():'i'+d.id; };
+const ilYa=d=>{ if(!d) return ''; const j=Math.floor((Date.now()-new Date(d))/864e5); return j<=0?"aujourd'hui":j===1?'hier':`il y a ${j} j`; };
+const resumeD=d=>{ const r=d.reponses||{}, p=Array.isArray(d.panier)?d.panier:[];
+  if(p.length) return p.slice(0,2).map(x=>`${x.q||1} × ${String(x.nom||'').replace(/\s*\([^)]*\)\s*$/,'')}`).join(', ')+(p.length>2?`, +${p.length-2}`:'');
+  const m=(d.message||'').replace(/\s+/g,' ').trim(); const b=[r.besoin,r.facture?'facture '+r.facture:'',r.choix].filter(Boolean).join(' · ');
+  return b || (m?'« '+(m.length>110?m.slice(0,110)+'…':m)+' »':''); };
+const devisDeDem=id=>DATA.devis.find(v=>v.demande_id===id && v.statut!=='annule');
+// Une carte par personne : les demandes en double (même téléphone ou e-mail) sont regroupées
+function groupesDem(liste){
+  const g=new Map(); liste.forEach(d=>{ const k=cleP(d); if(!g.has(k)) g.set(k,[]); g.get(k).push(d); });
+  return [...g.values()].map(l=>{ l.sort((a,b)=>(ORDRE_P[a.priorite]??3)-(ORDRE_P[b.priorite]??3)||new Date(b.created_at)-new Date(a.created_at)); return {d:l[0],ids:l.map(x=>x.id),n:l.length}; })
+    .sort((a,b)=>(ORDRE_P[a.d.priorite]??3)-(ORDRE_P[b.d.priorite]??3)||new Date(a.d.created_at)-new Date(b.d.created_at));
+}
+// La prochaine étape d'une demande, en une phrase et un bouton
+function etape(d){
+  const c=d.contact||{}, dv=devisDeDem(d.id), pose=d.installateur==='pose_enr';
+  if(dv && dv.statut==='brouillon') return {txt:dv.total_ttc>0?`Devis prêt (${euroD(dv.total_ttc)}) : relis-le et envoie-le.`:'Devis préparé sans prix : mets les prix puis envoie.',btn:dv.total_ttc>0?'✅ Relire le devis':'💶 Mettre les prix',act:'ouvrir-devis',dv:dv.id};
+  if(d.priorite==='haute') return {txt:pose?'Veut une pose vite : appelle pour caler la visite.':'Veut avancer vite : appelle aujourd\'hui.',btn:'📞 Appeler',act:'appel'};
+  if(d.priorite==='moyenne' && (d.type==='devis' || (Array.isArray(d.panier)&&d.panier.length))) return {txt:"Projet d'ici 3 mois : prépare-lui un devis.",btn:'🧾 Préparer le devis',act:'preparer'};
+  if(d.priorite==='moyenne') return {txt:"Projet d'ici 3 mois : appelle pour comprendre son besoin.",btn:'📞 Appeler',act:'appel'};
+  return c.email?{txt:'Se renseigne : envoie les infos en 1 clic, une relance te sera proposée 10 jours après, à valider.',btn:'✉️ Envoyer les infos',act:'infos'}:{txt:'Se renseigne : un petit appel suffit.',btn:'📞 Appeler',act:'appel'};
+}
+const btnTel=(tel,txt='📞 Appeler',cls='b2')=>tel?`<a class="${cls}" href="tel:${esc(tel)}">${txt}</a>`:'';
+const btnOuvrir=(page,txt,cls='b2')=>`<button type="button" class="${cls}" data-fen="${esc(page)}">${txt}</button>`;
+function carteDem(gr){
+  const d=gr.d, c=d.contact||{}, t=TYPE_D[d.type]||['📄','Demande'], p=PRIO_D[d.priorite||'basse']||PRIO_D.basse, e=etape(d), tel=telDe(d);
+  const prim = e.act==='appel' ? (tel?`<a class="b1" href="tel:${esc(tel)}" data-act="appel" data-id="${d.id}">${e.btn}</a>`:'') : e.act==='ouvrir-devis' ? btnOuvrir('devis.html?d='+e.dv,e.btn,'b1') : `<button type="button" class="b1" data-act="${e.act}" data-id="${d.id}">${e.btn}</button>`;
+  return `<article class="ct ct--${p[2]}" data-id="${d.id}">
+    <div class="ct-h"><b>${esc(c.nom||c.entreprise||c.telephone||'Client')}</b><span class="ct-age">${ilYa(d.created_at)}</span></div>
+    <p class="ct-meta">${[t[0]+' '+t[1],c.commune,gr.n>1?gr.n+' demandes':''].filter(Boolean).map(esc).join(' · ')}</p>
+    ${d.priorite==='haute'?`<div class="ct-tags"><span class="tag tag--haute">${p[0]} ${p[1]}</span></div>`:''}
+    ${resumeD(d)?`<p class="ct-r">${esc(resumeD(d))}</p>`:''}
+    <p class="ct-e">👉 ${e.txt}</p>
+    <div class="ct-b">${prim}${e.act!=='appel'?btnTel(tel,'📞'):''}<details class="ct-plus"><summary aria-label="Autres actions">⋯</summary><div>
+      ${e.act!=='appel'&&d.statut==='nouveau'?`<button type="button" data-act="fait" data-id="${d.id}">✔️ Déjà appelé</button>`:''}
+      ${e.act!=='infos'&&c.email?`<button type="button" data-act="infos" data-id="${d.id}">✉️ Envoyer les infos</button>`:''}
+      ${e.act!=='preparer'&&!devisDeDem(d.id)?`<button type="button" data-act="preparer" data-id="${d.id}">🧾 Préparer un devis</button>`:''}
+      <button type="button" data-act="perdu" data-id="${d.id}">✖ Pas intéressé</button></div></details></div>
+  </article>`;
+}
+function carteDevis(v,{tel=true,note=''}={}){
+  const c=v.demande?.contact||v.contact||{}, t=String(c.telephone||'').replace(/\s/g,''), sans=v.statut==='brouillon'&&!(v.total_ttc>0);
+  return `<article class="ct ${v.a_appeler?'ct--haute':''}"><div class="ct-h"><b>${esc(clientDe(v))}</b><span class="ct-age">${esc(v.numero||'')}</span></div>
+    <div class="ct-tags"><span class="tag ${sans?'tag--haute':''}">${sans?'Prix à compléter':euroD(v.total_ttc)}</span>${v.vu_le?`<span class="tag">👀 vu le ${dateC(v.vu_le)}</span>`:''}${note?`<span class="tag">${note}</span>`:''}</div>
+    <div class="ct-b">${btnOuvrir('devis.html?d='+v.id,v.statut==='brouillon'?'✅ Vérifier et valider':v.statut==='valide'?'📤 Envoyer':'Ouvrir',v.statut==='envoye'&&!v.a_appeler?'b2':'b1')}${tel?btnTel(t,'📞'):''}</div></article>`;
+}
+const col=(id,titre,aide,n,corps,vide)=>`<section class="col" id="h-${id}"><header class="col-h"><h3>${titre}</h3><b class="nb ${n?'':'zero'}">${n}</b></header><p class="col-a">${aide}</p><div class="col-l">${n?corps:`<p class="vide">${vide}</p>`}</div></section>`;
+const head=z=>`<header class="p-head"><button class="x" data-act="close" aria-label="Retour au magasin">${ICO.retour}<span>Magasin</span></button><h2 id="ptitle" class="sr">${z.name}</h2>
+  <nav class="postes" aria-label="Changer de poste">${POSTES.map(([k,l])=>{ const n=aFaireZone(k); return `<button type="button" data-poste="${k}" aria-current="${S.open===k}" style="--pc:${ZONES[k].css}"><i></i>${l.replace(/^\S+\s/,'')}${n?`<b>${n}</b>`:''}</button>`; }).join('')}</nav><div class="p-act"></div></header>`;
 function aFaireZone(k){
   if(k==='stock') return DATA.receptions+alertesStock().length;
-  if(k==='cedyan') return demNouv().filter(d=>d.installateur!=='pose_enr').length+devisSt('brouillon').length+devisSt('valide').length+aAppeler().length+DATA.kbis.length;
-  if(k==='enr') return DATA.pose.length+savATraiter().length;
+  if(k==='cedyan') return DATA.aValider.length+DATA.prix.length+groupesDem(demNouv().filter(d=>d.installateur!=='pose_enr')).length+devisSt('brouillon').length+devisSt('valide').length+aAppeler().length+DATA.kbis.length;
+  if(k==='enr') return groupesDem(DATA.pose.filter(d=>d.statut==='nouveau')).length+savATraiter().length;
   return 0;
 }
-const empty=t=>`<p class="empty">${t}</p>`;
-const lien=(href,txt,cls='cta sm',neuf)=>`<a class="${cls}" href="${href}"${neuf?' target="_blank" rel="noopener"':''}>${txt}</a>`;
-const ligneDevis=(d,extra='')=>`<li class="row line"><div><b>${esc(clientDe(d))}</b><span class="meta">${d.numero?esc(d.numero)+', ':''}${euroD(d.total_ttc)}${extra}</span></div>${lien('devis.html?d='+d.id,'Ouvrir')}</li>`;
+const empty=t=>`<p class="vide">${t}</p>`;
+const ETAPES_CH=[['visite','🔎 Visite technique'],['demarches','📑 Démarches'],['pose','🔧 Pose'],['mise_en_service','⚡ Mise en service']];
+const ordreCh=l=>[...l].sort((a,b)=>ETAPES_CH.findIndex(e=>e[0]===b.etape)-ETAPES_CH.findIndex(e=>e[0]===a.etape));
+const carteCh=c=>{ const i=ETAPES_CH.findIndex(e=>e[0]===c.etape), quand=c.etape==='visite'&&c.date_visite?'Visite le '+dateC(c.date_visite):c.date_pose&&c.etape!=='mise_en_service'?'Pose le '+dateC(c.date_pose):'';
+  return `<article class="ct" data-ch="${c.id}"><div class="ct-h"><b>${esc(c.client_nom)}</b><span class="ct-age">${esc(c.numero||'')}</span></div>
+  <p class="ct-meta">${[c.commune,c.kwc?nbFr(c.kwc)+' kWc':'',quand].filter(Boolean).map(esc).join(' · ')}</p>
+  ${i>=0?`<div class="pas" aria-hidden="true">${ETAPES_CH.map((e,k)=>`<span class="${k<i?'fait':k===i?'ici':''}"></span>`).join('')}</div><p class="pas-l">Étape ${i+1}/4 : ${ETAPES_CH[i][1]}</p>`:''}
+  <div class="ct-b">${btnOuvrir('chantiers.html?c='+c.id,'Ouvrir le chantier','b1')}${btnTel(String(c.telephone||'').replace(/\s/g,''),'📞')}</div></article>`; };
 
 function render(){
-  const id=S.open; if(!id) return; const z=ZONES[id]; let h=head(z);
-  if(id==='stock'){
-    const al=alertesStock();
-    h+=`<div class="sec"><div class="line">${lien('stock.html','Ouvrir le stock','cta')}${lien('stock.html?v=reception','📷 Livraison reçue','ghost')}${lien('stock.html?v=inventaire','📋 Inventaire','ghost')}</div></div>`;
-    if(!DATA.stock.length) h+=`<div class="sec" id="h-stock">${empty("Le stock n'est pas encore chargé : ouvrez le stock et importez l'export Dolibarr, en attendant la connexion automatique.")}</div>`;
-    else {
-      h+=`<div class="sec" id="h-recv"><h3>À faire <small>${al.length+DATA.receptions}</small></h3>`+(al.length||DATA.receptions?
-        (DATA.receptions?`<ul class="rows"><li class="row line"><div><b>${pl(DATA.receptions,'livraison')} à valider</b><span class="meta">Vérifiez les lignes lues sur le bon, puis validez.</span></div>${lien('stock.html?v=reception','Valider')}</li></ul>`:'')
-        +(al.length?`<p class="meta" style="margin:10px 0 6px"><b>Sous le seuil d'alerte</b></p><ul class="rows">${al.slice(0,8).map(s=>`<li class="row line"><div><b>${esc(s.libelle)}</b><span class="meta">${nbFr(s.disponible)} disponible(s), seuil ${nbFr(s.seuil_alerte)}</span></div></li>`).join('')}</ul><p style="margin-top:8px">${lien('stock.html?v=commandes','Préparer les commandes fournisseurs')}</p>`:'')
-        :empty('Rien à faire : aucun produit sous son seuil, aucune livraison en attente.'))+`</div>`;
-      h+=`<div class="sec" id="h-stock"><h3>Par famille</h3><div class="grid">${Object.entries(BAIES).map(([k,b])=>{ const l=stockBaie(k); return `<div class="tile"><span class="tn">${b.nom}</span><b class="big">${nbFr(l.reduce((a,s)=>a+(+s.disponible||0),0))}</b><span class="tu">disponibles, ${l.length} référence(s)</span></div>`; }).join('')}</div></div>`;
-    }
-  }
+  const id=S.open; if(!id) return; const z=ZONES[id]; let h=head(z), b='';
   if(id==='cedyan'){
-    const av=devisSt('brouillon'), pr=devisSt('valide'), ap=aAppeler();
-    h+=`<div class="sec"><div class="line">${lien('devis.html?nouveau','Faire un devis','cta')}${lien('devis.html','Tous les devis','ghost')}</div></div>`;
-    const dn=demNouv().filter(d=>d.installateur!=='pose_enr');
-    h+=`<div class="sec" id="h-site"><h3>Demandes du site <small>${dn.length} pas encore traitée(s)</small></h3>`+(dn.length?`<div class="grid three">${[['haute','🔥 Au plus vite','appeler aujourd\'hui'],['moyenne','📅 D\'ici 3 mois','devis ou visite'],['basse','💬 Se renseignent','envoyer les infos']].map(([p,t,s])=>{ const n=dn.filter(d=>(d.priorite||'basse')===p).length; return `<a class="tile" href="${SITE}/dashboard.html#demandes" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><span class="tn">${t}</span><b class="big">${n}</b><span class="tu">${s}</span></a>`; }).join('')}</div><p style="margin-top:8px">${lien(SITE+'/dashboard.html#demandes','Traiter les demandes','cta sm',true)}</p><p class="meta" style="margin-top:6px">Chaque carte dit quoi faire : appeler, préparer le devis, ou envoyer les infos en 1 clic (la relance part toute seule 10 jours après).</p>`:empty('Toutes les demandes du site sont traitées 👍'))+`</div>`;
-    h+=`<div class="sec" id="h-todo"><h3>Devis et comptes pros <small>${av.length+pr.length+ap.length+DATA.kbis.length} à faire</small></h3>`;
-    if(!av.length && !pr.length && !ap.length && !DATA.kbis.length) h+=empty('Tout est à jour.');
-    if(av.length) h+=`<p class="meta" style="margin:8px 0 6px"><b>Devis à valider</b></p><ul class="rows">${av.slice(0,8).map(d=>ligneDevis(d,', reçu le '+dateC(d.created_at))).join('')}</ul>`;
-    if(pr.length) h+=`<p class="meta" style="margin:12px 0 6px"><b>Validés, à envoyer au client</b></p><ul class="rows">${pr.slice(0,8).map(d=>ligneDevis(d)).join('')}</ul>`;
-    if(ap.length) h+=`<p class="meta" style="margin:12px 0 6px"><b>📞 Clients à appeler</b></p><ul class="rows">${ap.slice(0,8).map(d=>{ const t=d.demande?.contact?.telephone; return ligneDevis(d, t?', tél. '+esc(t):''); }).join('')}</ul>`;
-    if(DATA.kbis.length) h+=`<p class="meta" style="margin:12px 0 6px"><b>Kbis à valider</b></p><ul class="rows">${DATA.kbis.map(k=>`<li class="row line"><div><b>${esc(k.entreprise||k.nom)}</b><span class="meta">${esc(k.metier||'')}${k.metier?', ':''}demande du ${dateC(k.created_at)}</span></div>${lien(SITE+'/dashboard.html#pros','Décider','cta sm',true)}</li>`).join('')}</ul>`;
-    h+=`</div>`;
-    h+=`<div class="sec" id="h-pipe"><h3>Ventes <small>signé ce mois : ${euroD(signesMois().reduce((a,d)=>a+(+d.total_ttc||0),0))}</small></h3><div class="board">${Object.entries(STAGES).map(([st,[l,c]])=>{ const L=st==='accepte'?signesMois():devisSt(st);
-      return `<div style="--c:${c}"><b>${L.length}</b><span>${l}${st==='accepte'?' (ce mois)':''}</span><span>${euroD(L.reduce((a,d)=>a+(+d.total_ttc||0),0))}</span></div>`; }).join('')}</div></div>`;
-  }
-  if(id==='quartier' && S.chantier){
-    const c=DATA.chantiers.find(x=>x.id===S.chantier);
-    if(c){ const ET=['visite','demarches','pose','mise_en_service'], r=c.etape==='termine'?4:ET.indexOf(c.etape);
-      h+=`<div class="sec fiche-ch" id="h-fiche"><h3>${c.etape==='termine'?'🏡':'🚧'} Chantier ${esc(c.client_nom)} <small>${esc(c.numero||'')}</small></h3>
-        <div class="etapes-ch">${['Visite','Démarches','Pose','Mise en service'].map((t,i)=>`<span class="${i<r?'fait':i===r?'ici':''}">${i<r?'✓ ':''}${t}</span>`).join('')}</div>
-        <ul class="rows">${[['Commune',c.commune],['Puissance',c.kwc?nbFr(c.kwc)+' kWc':''],['Visite technique',c.date_visite?dateC(c.date_visite):''],['Pose',c.date_pose?dateC(c.date_pose):''],['Mise en service',c.date_mise_en_service?dateC(c.date_mise_en_service):''],['Téléphone',c.telephone]].filter(([,v])=>v).map(([k,v])=>`<li class="row line"><span class="meta">${k}</span><b>${esc(v)}</b></li>`).join('')}</ul>
-        <div class="line">${lien('chantiers.html?c='+c.id,'Ouvrir le chantier','cta')}${c.telephone?`<a class="ghost" href="tel:${esc(String(c.telephone).replace(/\s/g,''))}">📞 Appeler</a>`:''}<button class="ghost" type="button" id="retour-quartier">← Tout le quartier</button></div></div>`;
-      pbody.innerHTML=h+'<div class="pad"></div>';
-      document.getElementById('retour-quartier').onclick=()=>{ S.chantier=null; render(); };
-      return;
-    }
-  }
-  if(id==='quartier'){
-    const fin=DATA.chantiers.filter(c=>c.etape==='termine'), ce=chEnCours();
-    h+=`<div class="sec" id="h-quartier"><div class="grid"><div class="tile"><span class="tn">Maisons finies</span><b class="big">${fin.length}</b><span class="tu">installations en service</span></div><div class="tile"><span class="tn">En construction</span><b class="big">${ce.length}</b><span class="tu">chantiers en cours</span></div><div class="tile"><span class="tn">Puissance posée</span><b class="big">${nbFr(fin.reduce((a,c)=>a+(+c.kwc||0),0))}</b><span class="tu">kWc</span></div></div></div>`;
-    h+=`<div class="sec"><h3>En construction</h3>`+(ce.length?`<ul class="rows">${ce.map(c=>`<li class="row line"><div><b>${esc(c.client_nom)}</b><span class="meta">${esc(ETAPE_TXT[c.etape]||'')}${c.commune?' · '+esc(c.commune):''}${c.kwc?' · '+nbFr(c.kwc)+' kWc':''}</span></div><button class="cta sm" type="button" data-chantier="${c.id}">Voir</button></li>`).join('')}</ul>`:empty('Aucun chantier en cours.'))+`<p style="margin-top:8px">${lien('chantiers.html','Ouvrir les chantiers','cta')}</p></div>`;
+    const dem=groupesDem(demNouv().filter(d=>d.installateur!=='pose_enr')), av=devisSt('brouillon'), pr=devisSt('valide');
+    const env=[...DATA.devis.filter(v=>v.statut==='envoye')].sort((a,b)=>(b.a_appeler?1:0)-(a.a_appeler?1:0)||new Date(a.envoye_le||a.created_at)-new Date(b.envoye_le||b.created_at));
+    if(DATA.aValider.length) b+=col('valider','✉️ À valider par toi','Préparées par le QG. Rien ne part sans ton accord.',DATA.aValider.length,DATA.aValider.map(t=>{ const dv=(t.notes.match(/devis:([0-9a-f-]{36})/i)||[])[1], dm=(t.notes.match(/demande:([0-9a-f-]{36})/i)||[])[1], et=(t.notes.match(/etape:(r[123])/)||[])[1]||'';
+      return `<article class="ct ct--haute"><div class="ct-h"><b>${esc(t.titre.replace(/^✉️ Relance à valider : /,''))}</b><span class="ct-age">${dateC(t.jour)}</span></div><p class="ct-e">👉 Relance par e-mail prête. Tu l'envoies ?</p>
+      <div class="ct-b ct-b--2"><button type="button" class="b1" data-valider="envoyer" data-dv="${dv||''}" data-dm="${dm||''}" data-et="${et}">✉️ Envoyer</button>${dv?btnOuvrir('devis.html?d='+dv,'Voir le devis'):''}<button type="button" class="b2" data-valider="ignorer" data-dv="${dv||''}" data-dm="${dm||''}" data-et="${et}">Pas maintenant</button></div></article>`; }).join(''),'');
+    b+=col('site','1. Nouvelles demandes','Arrivées par le site. Le plus urgent en haut.',dem.length,dem.map(carteDem).join(''),'Aucune nouvelle demande 👍');
+    b+=col('todo','2. Devis à valider','Préparés tout seuls. Vérifie les prix, puis valide.',av.length,av.map(v=>carteDevis(v)).join(''),'Rien à valider.');
+    b+=col('envoyer','3. À envoyer','Validés : un clic pour les envoyer au client.',pr.length,pr.map(v=>carteDevis(v)).join(''),'Rien à envoyer.');
+    b+=col('pipe','4. Chez le client',`Le QG te propose les relances, tu valides. ${aAppeler().length?'<b>'+pl(aAppeler().length,'client')+' à appeler</b> (en orange).':''}`,env.length,env.slice(0,30).map(v=>carteDevis(v,{note:v.a_appeler?'📞 à appeler':''})).join(''),'Aucun devis en attente.');
+    b+=col('kbis','Comptes pros','Lis le Kbis, puis décide. Le pro reçoit un e-mail.',DATA.kbis.length,DATA.kbis.map(k=>`<article class="ct"><div class="ct-h"><b>${esc(k.entreprise||k.nom||'Compte pro')}</b><span class="ct-age">${ilYa(k.created_at)}</span></div><div class="ct-tags">${k.metier?`<span class="tag">${esc(k.metier)}</span>`:''}${k.nom&&k.entreprise?`<span class="tag">${esc(k.nom)}</span>`:''}</div>
+      <div class="ct-b"><button type="button" class="b2" data-kbis="${k.id}">📄 Voir le Kbis</button><button type="button" class="b1" data-pro="valide" data-id="${k.id}">✔ Valider</button><button type="button" class="b2" data-pro="refuse" data-id="${k.id}">Refuser</button></div></article>`).join(''),'Aucun compte à valider.');
+    if(DATA.prix.length){ const n=DATA.prix.length, vus=DATA.prix.slice(0,300);
+      b+=col('prix','💶 Prix Dolibarr','Le prix public a changé dans Dolibarr. Rien ne change dans le QG sans toi.',n,
+        `<div class="lp-tete"><span>Produit</span><span>Prix du QG</span><span>Prix Dolibarr</span><span>${n>1?`<button type="button" class="b1" data-prix="tout">✔ Tout prendre (${n})</button>`:''}</span></div>`+
+        vus.map(x=>{ const nom=x.produits?.nom||x.libelle||x.ref_dolibarr, haus=x.prix_qg!=null&&+x.prix_dolibarr>+x.prix_qg;
+          return `<div class="lp"><div class="lp-nom"><b>${esc(nom)}</b><small>${esc(x.ref_dolibarr)}</small></div>
+          <div class="lp-a">${x.prix_qg!=null?`<s>${euroD(x.prix_qg)}</s>`:'aucun'}</div>
+          <div class="lp-n"><b>${euroD(x.prix_dolibarr)}</b>${x.prix_qg!=null?`<span class="${haus?'up':'down'}">${haus?'▲':'▼'}</span>`:''}</div>
+          <div class="lp-b"><button type="button" class="b1" data-prix="appliquer" data-id="${esc(x.produit_id)}">Prendre</button><button type="button" class="b2" data-prix="ignorer" data-id="${esc(x.produit_id)}">Garder l'ancien</button></div></div>`; }).join(''),''); }
+    h+=`<div class="p-resume"><span>💰 Signé ce mois : <b>${euroD(signesMois().reduce((a,d)=>a+(+d.total_ttc||0),0))}</b></span><button type="button" class="b1" data-fen="devis.html?nouveau">＋ Faire un devis</button><button type="button" class="b2" data-fen="devis.html">Tous les devis</button></div>`;
   }
   if(id==='enr'){
-    h+=`<div class="sec" id="h-prevus"><h3>Demandes de pose <small>clients qui veulent une installation</small></h3>`+(DATA.pose.length?`<ul class="rows">${DATA.pose.map(d=>{ const c=d.contact||{}; return `<li class="row line"><div><b>${esc(c.nom||c.telephone||'Client')}</b><span class="meta">${esc(c.commune||'')}${c.commune?', ':''}demande du ${dateC(d.created_at)}${c.telephone?', tél. '+esc(c.telephone):''}</span></div>${c.telephone?`<a class="cta sm" href="tel:${esc(String(c.telephone).replace(/\s/g,''))}">📞 Appeler</a>`:lien(SITE+'/dashboard.html#demandes','Voir','cta sm',true)}</li>`; }).join('')}</ul><p class="meta" style="margin-top:6px">Après l'appel : cale la visite technique, puis crée le chantier depuis le devis signé.</p>`:empty('Aucune demande de pose pour le moment.'))+`</div>`;
-    const sv=[...DATA.sav].sort((a,b)=>({urgent:0,normal:1,faible:2}[a.priorite]-{urgent:0,normal:1,faible:2}[b.priorite]));
-    h+=`<div class="sec" id="h-sav"><h3>SAV <small>${savATraiter().length} à traiter</small></h3>`+(sv.length?`<ul class="rows">${sv.slice(0,8).map(x=>`<li class="row line ${x.priorite==='urgent'?'warn':''}"><div><b>${esc(x.nom||'Client')}</b><span class="meta">${x.priorite==='urgent'?'🔴 Urgent · ':''}${esc(x.diagnostic?.resume||x.numero)}${x.statut==='planifie'&&x.creneau?' · prévu le '+dateC(x.creneau):''}</span></div>${lien('sav.html?s='+x.id,'Ouvrir')}</li>`).join('')}</ul>`:empty('Aucune demande SAV en cours.'))+`<p style="margin-top:8px">${lien('sav.html','Ouvrir le SAV','ghost')}</p></div>`;
-    const ce=chEnCours();
-    h+=`<div class="sec" id="h-chantiers"><h3>Chantiers <small>${ce.length} en cours</small></h3>`+(ce.length?`<ul class="rows">${ce.slice(0,8).map(c=>`<li class="row line"><div><b>${esc(c.client_nom)}</b><span class="meta">${esc(ETAPE_TXT[c.etape]||'')}${c.commune?' · '+esc(c.commune):''}</span></div>${lien('chantiers.html?c='+c.id,'Ouvrir')}</li>`).join('')}</ul>`:empty('Aucun chantier en cours.'))+`<p style="margin-top:8px">${lien('chantiers.html','Ouvrir les chantiers','ghost')}</p></div>`;
+    const pose=groupesDem(DATA.pose), sav=[...DATA.sav].sort((a,b)=>({urgent:0,normal:1,faible:2}[a.priorite]??1)-({urgent:0,normal:1,faible:2}[b.priorite]??1));
+    const savN=sav.filter(x=>x.statut==='nouveau'), savP=sav.filter(x=>x.statut!=='nouveau'), ce=chEnCours();
+    b+=col('prevus','1. Demandes de pose','Appelle, cale la visite technique, puis fais le devis.',pose.length,pose.map(carteDem).join(''),'Aucune demande de pose.');
+    const carteSav=x=>`<article class="ct ${x.priorite==='urgent'?'ct--haute':''}"><div class="ct-h"><b>${esc(x.nom||'Client')}</b><span class="ct-age">${esc(x.numero||'')}</span></div>
+      <div class="ct-tags">${x.priorite==='urgent'?'<span class="tag tag--haute">🔴 Urgent</span>':''}${x.commune?`<span class="tag">📍 ${esc(x.commune)}</span>`:''}${x.statut==='planifie'&&x.creneau?`<span class="tag">📅 ${dateC(x.creneau)}</span>`:''}</div>
+      ${x.diagnostic?.resume?`<p class="ct-r">${esc(x.diagnostic.resume)}</p>`:''}<div class="ct-b">${btnOuvrir('sav.html?s='+x.id,x.statut==='nouveau'?'📅 Planifier':'Ouvrir','b1')}</div></article>`;
+    b+=col('sav','2. SAV à planifier','Le client a scanné son QR code. Urgent en haut.',savN.length,savN.map(carteSav).join(''),'Aucun SAV à planifier 👍');
+    b+=col('savp','3. SAV prévus','Interventions calées ou en cours.',savP.length,savP.map(carteSav).join(''),'Aucune intervention prévue.');
+    b+=col('chantiers','4. Chantiers en cours','Visite, démarches, pose, mise en service. Le client est prévenu à chaque étape.',ce.length,ordreCh(ce).map(carteCh).join(''),'Aucun chantier en cours.');
+    h+=`<div class="p-resume"><button type="button" class="b2" data-fen="sav.html">Tout le SAV</button><button type="button" class="b2" data-fen="chantiers.html">Tous les chantiers</button><button type="button" class="b2" data-fen="agenda.html">📅 Agenda</button></div>`;
   }
-  pbody.innerHTML=h+'<div class="pad"></div>';
+  if(id==='stock'){
+    const al=alertesStock();
+    h+=`<div class="p-resume"><span>📦 <b>${nbFr(DATA.stock.length)}</b> références · <b>${nbFr(DATA.stock.reduce((a,s)=>a+(+s.disponible||0),0))}</b> pièces disponibles</span><button type="button" class="b1" data-fen="stock.html">Ouvrir le stock</button><button type="button" class="b2" data-fen="stock.html?v=inventaire">📋 Inventaire</button></div>`;
+    b+=col('recv','1. Livraisons à ranger','Prends le bon en photo : le QG lit les lignes, tu valides.',DATA.receptions,`<article class="ct ct--haute"><div class="ct-h"><b>${pl(DATA.receptions,'livraison')} à valider</b></div><div class="ct-b">${btnOuvrir('stock.html?v=reception','Valider','b1')}</div></article>`,`Rien à ranger.<br><br>${btnOuvrir('stock.html?v=reception','📷 Livraison reçue','b2')}`);
+    b+=col('stock','2. À commander','Sous le seuil d\'alerte : le QG prépare la commande fournisseur.',al.length,al.slice(0,30).map(s=>`<article class="ct"><div class="ct-h"><b>${esc(s.libelle)}</b></div><div class="ct-tags"><span class="tag tag--haute">${nbFr(s.disponible)} dispo</span><span class="tag">seuil ${nbFr(s.seuil_alerte)}</span></div></article>`).join('')+`<div class="ct-b">${btnOuvrir('stock.html?v=commandes','Préparer les commandes','b1')}</div>`,'Rien à commander.');
+    b+=`<section class="col" id="h-familles"><header class="col-h"><h3>Par famille</h3></header><p class="col-a">Pièces disponibles.</p><div class="col-l">${Object.entries(BAIES).map(([k,x])=>{ const l=stockBaie(k); return `<article class="ct"><div class="ct-h"><b>${x.nom}</b><span class="ct-age">${l.length} réf.</span></div><p class="gros">${nbFr(l.reduce((a,s)=>a+(+s.disponible||0),0))}</p></article>`; }).join('')}</div></section>`;
+  }
+  if(id==='quartier'){
+    const fin=DATA.chantiers.filter(c=>c.etape==='termine'), ce=chEnCours(), sel=S.chantier&&DATA.chantiers.find(x=>x.id===S.chantier);
+    h+=`<div class="p-resume"><span>🏡 <b>${fin.length}</b> maisons finies · 🚧 <b>${ce.length}</b> en travaux · ⚡ <b>${nbFr(fin.reduce((a,c)=>a+(+c.kwc||0),0))}</b> kWc posés</span><button type="button" class="b2" data-fen="chantiers.html">Tous les chantiers</button></div>`;
+    if(sel) b+=`<section class="col" id="h-fiche"><header class="col-h"><h3>${sel.etape==='termine'?'🏡':'🚧'} ${esc(sel.client_nom)}</h3></header><p class="col-a">${esc(ETAPE_TXT[sel.etape]||'')}</p><div class="col-l">${carteCh(sel)}</div></section>`;
+    b+=col('quartier','En travaux','Chaque maison avance en 4 étapes.',ce.length,ordreCh(ce).map(carteCh).join(''),'Aucun chantier en cours.');
+    b+=col('finis','Maisons finies','Le client a reçu son QR code SAV.',fin.length,fin.slice(-20).reverse().map(c=>`<article class="ct"><div class="ct-h"><b>${esc(c.client_nom)}</b><span class="ct-age">${c.date_mise_en_service?dateC(c.date_mise_en_service):''}</span></div><div class="ct-b">${btnOuvrir('chantiers.html?c='+c.id,'Ouvrir','b2')}</div></article>`).join(''),'Pas encore de maison finie.');
+  }
+  pbody.innerHTML=h+`<nav class="onglets" role="tablist" aria-label="Étapes"></nav><div class="cols">${b}</div>`;
+  // Une étape à la fois : un onglet par colonne, avec son compteur
+  const cols=[...pbody.querySelectorAll('.cols > .col')], nav=pbody.querySelector('.onglets');
+  S.onglet=S.onglet||{};
+  let act=S.onglet[id]; if(!cols.some(c=>c.id==='h-'+act)) act=((cols.find(c=>+(c.querySelector('.nb')?.textContent||0)>0)||cols[0])?.id||'h-').slice(2);
+  S.onglet[id]=act;
+  nav.innerHTML=cols.map(c=>{ const k=c.id.slice(2), t=(c.querySelector('.col-h h3')?.textContent||'').replace(/^[^\p{L}\p{N}]+/u,''), nb=c.querySelector('.col-h .nb');
+    return `<button type="button" role="tab" data-onglet="${esc(k)}" aria-selected="${k===act}">${esc(t)}${nb?`<b class="${nb.classList.contains('zero')?'zero':''}">${nb.textContent}</b>`:''}</button>`; }).join('');
+  cols.forEach(c=>{ c.hidden=c.id!=='h-'+act; });
+  const ob=nav.querySelector('[aria-selected="true"]'); if(ob && nav.scrollWidth>nav.clientWidth) nav.scrollLeft=ob.offsetLeft-12;
+  // Résumé et actions du poste : dans la barre du haut (une seule barre)
+  const res=pbody.querySelector(".p-resume"), barre=pbody.querySelector(".p-act"); if(res&&barre){ barre.append(...res.childNodes); res.remove(); }
+  polir(pbody);
+}
+/* Icônes : les emojis des boutons deviennent de vraies icônes, ailleurs ils disparaissent */
+const SVG=(d)=>`<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICO={
+  retour:SVG('<path d="M15 18l-6-6 6-6"/>'),
+  tel:SVG('<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/>'),
+  doc:SVG('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>'),
+  euro:SVG('<path d="M18 7a7 7 0 1 0 0 10"/><path d="M4 10h10M4 14h10"/>'),
+  ok:SVG('<path d="M20 6L9 17l-5-5"/>'),
+  cal:SVG('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'),
+  mail:SVG('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/>'),
+  envoi:SVG('<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>'),
+  photo:SVG('<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>'),
+  liste:SVG('<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>'),
+  plus:SVG('<path d="M12 5v14M5 12h14"/>'),
+};
+const EMO={'📞':'tel','🧾':'doc','📄':'doc','💶':'euro','✅':'ok','✔':'ok','📅':'cal','✉':'mail','📤':'envoi','📷':'photo','📋':'liste','＋':'plus','+':'plus'};
+const EMOJI=/^[\s]*((?:\p{Extended_Pictographic}|[✔＋])\uFE0F?)\s*/u;
+function polir(root){
+  root.querySelectorAll('button,a.b1,a.b2').forEach(b=>{ if(b.closest('.postes')||b.querySelector('svg')) return; const t=b.firstChild; if(!t||t.nodeType!==3) return;
+    const m=t.textContent.match(EMOJI)||(/^\s*\+\s/.test(t.textContent)?['+ ','+']:null); if(!m) return; const k=EMO[m[1].replace('\uFE0F','')];
+    t.textContent=t.textContent.slice(m[0].length); if(k) b.insertAdjacentHTML('afterbegin',ICO[k]); if(!t.textContent.trim()) b.classList.add('ico'); });
+  const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT); const L=[]; while(tw.nextNode()) L.push(tw.currentNode);
+  L.forEach(n=>{ if(n.parentElement.closest('button,a,summary')) return; const v=n.textContent.replace(/(?:\p{Extended_Pictographic}|[👉])\uFE0F?\s?/gu,''); if(v!==n.textContent) n.textContent=v; });
 }
 
-pbody.addEventListener('click',e=>{ const po=e.target.closest('[data-poste]'); if(po){ S.chantier=null; openZone(po.dataset.poste); return; } const b=e.target.closest('[data-act]'); if(b&&b.dataset.act==='close') closePanel(); const ch=e.target.closest('[data-chantier]'); if(ch) ouvrirChantier(ch.dataset.chantier); });
+/* Actions des cartes (sans quitter le QG) */
+const majDem=async(ids,champs,msg)=>{ const {error}=await sb.from('demandes').update({...champs,updated_at:new Date().toISOString()}).in('id',ids); if(error) return toast('Oups',error.message,'warn'); toast('✔',msg); await rafraichir(); };
+const idsGroupe=d=>DATA.demandes.filter(x=>cleP(x)===cleP(d) && ['nouveau','a_valider','attente_kbis','en_cours'].includes(x.statut) && x.type!=='compte-pro').map(x=>x.id);
+async function rafraichir(){ try{ await charger(); refresh(); if(S.open){ const y=pbody.querySelector('.cols')?.scrollTop||0; render(); const c=pbody.querySelector('.cols'); if(c) c.scrollTop=y; } }catch{} }
+async function appelFonction(nom,corps){
+  const {data:{session}}=await sb.auth.getSession();
+  const r=await fetch(SUPA_URL+'/functions/v1/'+nom,{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPA_CLE,Authorization:'Bearer '+session.access_token},body:JSON.stringify(corps)});
+  const j=await r.json().catch(()=>({})); if(!r.ok || j.erreur) throw new Error(j.erreur||('Erreur '+r.status)); return j;
+}
+pbody.addEventListener('click',async e=>{
+  const og=e.target.closest('[data-onglet]'); if(og){ S.onglet[S.open]=og.dataset.onglet; render(); return; }
+  const po=e.target.closest('[data-poste]'); if(po){ S.chantier=null; openZone(po.dataset.poste); return; }
+  const x=e.target.closest('[data-act="close"]'); if(x){ closePanel(); return; }
+  const f=e.target.closest('[data-fen]'); if(f){ ouvrirFenetre(f.dataset.fen); return; }
+  const k=e.target.closest('[data-kbis]'); if(k){ try{ const j=await appelFonction('equipe',{action:'kbis_url',id:k.dataset.kbis}); window.open(j.url,'_blank','noopener'); }catch(er){ toast('Oups',er.message,'warn'); } return; }
+  const pr=e.target.closest('[data-pro]'); if(pr){ const ok=pr.dataset.pro==='valide';
+    if(!confirm(ok?'Valider ce compte pro ? Il recevra un e-mail et verra ses tarifs.':'Refuser ce compte pro ? Il recevra un e-mail.')) return;
+    pr.disabled=true; try{ await appelFonction('equipe',{action:'decision_pro',id:pr.dataset.id,decision:pr.dataset.pro}); toast('✔',ok?'Compte validé, e-mail envoyé':'Compte refusé'); await rafraichir(); }catch(er){ pr.disabled=false; toast('Oups',er.message,'warn'); } return; }
+  const px=e.target.closest('[data-prix]'); if(px){ const tout=px.dataset.prix==='tout', ign=px.dataset.prix==='ignorer';
+    const ids=tout?DATA.prix.map(x=>x.produit_id):[px.dataset.id];
+    if(tout && !confirm(`Mettre les ${ids.length} prix publics du QG au prix de Dolibarr ?\nLes prochains devis publics utiliseront ces prix. Dolibarr n'est pas modifié.`)) return;
+    px.disabled=true; try{ const r=await appelFonction('dolibarr',{action:ign?'ignorer_prix':'appliquer_prix',produits:ids});
+      if(r&&r.ok===false) throw new Error(r.erreur||'refusé'); toast('✔',ign?'Ancien prix gardé':(tout?ids.length+' prix mis à jour':'Prix mis à jour')); await rafraichir();
+    }catch(er){ px.disabled=false; toast('Oups',er.message,'warn'); } return; }
+  const v=e.target.closest('[data-valider]'); if(v){ const env=v.dataset.valider==='envoyer';
+    if(env && !confirm('Envoyer cette relance par e-mail au client ?')) return;
+    v.disabled=true; try{
+      if(v.dataset.dv) await appelFonction('relances',{action:env?'envoyer_relance':'ignorer_relance',devis_id:v.dataset.dv,etape:v.dataset.et});
+      else await appelFonction('suivi',{action:env?'relancer':'ignorer',demande_id:v.dataset.dm});
+      toast('✔',env?'Relance envoyée':'Relance écartée'); if(env) gain(10,'Relance envoyée'); await rafraichir();
+    }catch(er){ v.disabled=false; toast('Oups',er.message,'warn'); } return; }
+  const a=e.target.closest('[data-act]'); if(!a) return;
+  const d=DATA.demandes.find(v=>v.id===a.dataset.id); if(!d) return; const c=d.contact||{}, nom=c.nom||c.telephone||'ce client', ids=idsGroupe(d);
+  const act=a.dataset.act; a.closest('details')?.removeAttribute('open');
+  if(act==='appel'){ if(d.statut==='nouveau') sb.from('demandes').update({statut:'en_cours',traite_par:S.moi?.email||null,updated_at:new Date().toISOString()}).in('id',ids).then(()=>setTimeout(rafraichir,1500)); return; }
+  if(act==='fait') return majDem(ids,{statut:'en_cours',traite_par:S.moi?.email||null},'Noté : '+nom+' passe en suivi');
+  if(act==='perdu'){ if(!confirm(`Classer ${nom} en « pas intéressé » ?`)) return; await sb.from('agenda').update({fait:true}).eq('fait',false).like('notes',`%demande:${d.id}%`); return majDem(ids,{statut:'perdu'},'Demande classée'); }
+  if(act==='infos'){ if(!confirm(`Envoyer un e-mail d'infos à ${nom} (${c.email}) ?\nDans 10 jours, le QG te proposera une relance : elle ne partira que si tu la valides.`)) return;
+    a.disabled=true; a.textContent='Envoi…'; try{ await appelFonction('suivi',{action:'infos',demande_id:d.id}); if(ids.length>1) await sb.from('demandes').update({statut:'en_cours'}).in('id',ids); toast('✉️','Infos envoyées à '+nom); gain(15,'Infos envoyées'); await rafraichir(); }catch(er){ a.disabled=false; a.textContent='✉️ Envoyer les infos'; toast('Pas envoyé',er.message,'warn'); } return; }
+  if(act==='preparer'){ a.disabled=true; a.textContent='Préparation…'; try{ const r=await appelFonction('devis',{action:'generer',demande_id:d.id}); if(!r.devis_id) throw new Error(r.ignore||'devis non créé'); await rafraichir(); ouvrirFenetre('devis.html?d='+r.devis_id); }catch(er){ a.disabled=false; a.textContent='🧾 Préparer le devis'; toast('Oups',er.message,'warn'); } return; }
+});
+
+/* Fenêtre : devis, SAV, chantiers, stock… s'ouvrent dans le QG, sans quitter le magasin */
+const fen=document.getElementById('fen'), fenFrame=document.getElementById('fen-frame'), fenTitre=document.getElementById('fen-titre');
+const TITRES_F={'devis.html':'Devis','sav.html':'SAV','chantiers.html':'Chantiers','stock.html':'Stock','agenda.html':'Agenda','paiements.html':'Paiements'};
+function ouvrirFenetre(page){
+  const u=new URL(page,location.href); u.searchParams.set('embed','1');
+  fenTitre.textContent=TITRES_F[u.pathname.split('/').pop()]||'';
+  document.getElementById('fen-neuf').href=page;
+  fenFrame.src=u.pathname.slice(1)+u.search; fen.hidden=false; document.body.classList.add('fen-ouverte');
+  menuAct.classList.remove('ouvert');
+}
+function fermerFenetre(){ fen.hidden=true; fenFrame.src='about:blank'; document.body.classList.remove('fen-ouverte'); rafraichir(); }
+document.getElementById('fen-fermer').onclick=fermerFenetre;
+addEventListener('message',e=>{ if(e.origin===location.origin && e.data==='qg-fermer') fermerFenetre(); });
+// Les liens vers les pages du QG (barre du haut, barre du bas, Ma journée) s'ouvrent dans la fenêtre
+document.addEventListener('click',e=>{
+  const l=e.target.closest('a[href]'); if(!l || l.target==='_blank' || e.metaKey || e.ctrlKey) return;
+  const u=new URL(l.getAttribute('href'),location.href); if(u.origin!==location.origin) return;
+  const p=u.pathname.split('/').pop(); if(!TITRES_F[p]) return;
+  e.preventDefault(); document.getElementById('journee').hidden=true; ouvrirFenetre(p+u.search);
+});
 
 /* Jeu : XP et missions */
 const toasts=document.getElementById('toasts');
@@ -1083,7 +1341,11 @@ function hideHint(){ if(!hintGone){ hintGone=true; hint.classList.add('gone'); s
 
 /* Boucle */
 const k=REDUCED?1:.09; let t0=performance.now();
+// La 3D est cachée derrière l'écran de poste ou la fenêtre : on la met en pause, tout reste fluide
+let pauseDepuis=0;
 function loop(now){
+  const cache=document.body.classList.contains('fen-ouverte') || !!S.open;
+  if(cache){ if(!pauseDepuis) pauseDepuis=now; if(now-pauseDepuis>500){ t0=now; requestAnimationFrame(loop); return; } } else pauseDepuis=0;
   const dt=Math.min(.05,(now-t0)/1000); t0=now;
   view.target.lerp(goal.target,k); view.zoom+=(goal.zoom-view.zoom)*k; view.yaw+=(goal.yaw-view.yaw)*k;
   camera.position.copy(view.target).add(OFFSET.clone().normalize().multiplyScalar(BASE/view.zoom).applyAxisAngle(V3(0,1,0),view.yaw));
@@ -1150,6 +1412,8 @@ function journee(forcer){
     [savUrgent().length,'SAV urgent à rappeler','SAV urgents à rappeler',savUrgent().map((x)=>x.nom).slice(0,3).join(', '),'sav.html',true],
     [retard.length,'paiement en retard','paiements en retard',retard.length?euroR(retard)+' à récupérer':'','paiements.html',true],
     [DATA.rdv.length+savJour.length+duJour.length,'rendez-vous aujourd\'hui','rendez-vous aujourd\'hui',[...DATA.rdv.map((r)=>(r.heure_debut?String(r.heure_debut).slice(0,5).replace(':','h')+' ':'')+r.titre),...savJour.map((x)=>'SAV '+(x.nom||'')),...duJour.map((c)=>(c.date_pose===auj?'Pose ':'Visite ')+c.client_nom)].slice(0,3).join(' · '),'agenda.html'],
+    [DATA.aValider.length,'relance prête, à valider','relances prêtes, à valider',"Rien ne part sans ton accord",'#valider',true],
+    [DATA.prix.length,'prix Dolibarr à valider','prix Dolibarr à valider',"Le prix public a changé dans Dolibarr",'#prix'],
     [demPrio('haute').length,'demande du site à rappeler vite','demandes du site à rappeler vite',demPrio('haute').map((d)=>d.contact?.nom||'').filter(Boolean).slice(0,3).join(', '),SITE+'/dashboard.html#demandes',true],
     [demNouv().length-demPrio('haute').length,'autre demande du site à traiter','autres demandes du site à traiter','Chaque carte dit quoi faire',SITE+'/dashboard.html#demandes'],
     [devisSt('brouillon').length,'devis à vérifier et valider','devis à vérifier et valider','Préparés tout seuls depuis le site','devis.html'],
@@ -1168,6 +1432,7 @@ function journee(forcer){
     :`<p class="j-ok">✅ Rien d'urgent : tout est à jour. Bonne journée !</p>`;
   z.hidden=false; document.getElementById('j-fermer').focus();
 }
+document.getElementById('j-liste').addEventListener('click',(e)=>{ const l=e.target.closest('a[href="#valider"],a[href="#prix"]'); if(!l) return; e.preventDefault(); document.getElementById('journee').hidden=true; openZone('cedyan',l.getAttribute('href').slice(1)); });
 document.getElementById('j-fermer').onclick=()=>{ document.getElementById('journee').hidden=true; };
 document.getElementById('journee').addEventListener('click',(e)=>{ if(e.target.id==='journee') e.currentTarget.hidden=true; });
 document.getElementById('btnJournee').onclick=()=>journee(true);
@@ -1181,8 +1446,12 @@ async function demarrer(){
   if(window.QGMotDePasse) QGMotDePasse.siBesoin(sb);
   document.querySelector('.who h1').textContent='QG de '+(eq.nom||'Yann').split(' ')[0];
   try{ await charger(); }catch(err){ toast('Oups','Données indisponibles : '+(err.message||err),'warn'); }
-  hud(); refresh(); journee(false); majBtnNotifs();
-  setInterval(async()=>{ if(document.hidden) return; try{ await charger(); refresh(); if(S.open){ const y=panel.scrollTop; render(); panel.scrollTop=y; } }catch{} },60000);
+  hud(); refresh();
+  // Lien de la notification « relances à valider » : on ouvre directement la colonne
+  const qs=new URLSearchParams(location.search), via=qs.has('valider')?'valider':qs.has('prix')?'prix':'';
+  if(via){ S.viaValider=true; history.replaceState(null,'',location.pathname); openZone('cedyan',via); } else if(!S.viaValider) journee(false);
+  majBtnNotifs();
+  setInterval(async()=>{ if(document.hidden) return; try{ await charger(); refresh(); if(S.open){ const y=pbody.querySelector('.cols')?.scrollTop||0; render(); const c=pbody.querySelector('.cols'); if(c) c.scrollTop=y; } }catch{} },60000);
 }
 sb.auth.onAuthStateChange((ev)=>{ if(ev==='SIGNED_IN' && !S.moi) demarrer(); });
 requestAnimationFrame(loop);

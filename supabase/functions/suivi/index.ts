@@ -5,7 +5,8 @@
 //                                         tâche « Relancer » dans l'agenda à J+10 (relance automatique).
 //   { action: "relancer", demande_id } → e-mail de relance tout de suite, tâche « Appeler » à J+7.
 // Robot du matin (en-tête x-cle-cron, appelé par la fonction « relances ») :
-//   { action: "quotidien" } → envoie les relances automatiques prévues aujourd'hui, puis prévoit un appel à J+7.
+//   { action: "quotidien" } → transforme les relances prévues aujourd'hui en « relances à valider » (rien n'est envoyé).
+//   { action: "ignorer", demande_id } → Yann écarte une relance proposée.
 // Tout le suivi est visible dans l'agenda du QG (tâches avec « demande:<id> » dans les notes).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { cors } from "./cors.ts";
@@ -78,21 +79,17 @@ Deno.serve(async (req) => {
     if (cleCron) {
       const { data: ok } = await sb.rpc("verifier_cle_cron", { cle: cleCron });
       if (ok !== true) return rep({ erreur: "Accès refusé" }, 403);
-      const bilan = { relances: [] as string[], erreurs: [] as string[] };
+      const bilan = { a_valider: [] as string[], erreurs: [] as string[] };
       if (R.demandes_auto === false) return rep({ ok: true, inactif: true, ...bilan });
       const { data: taches } = await sb.from("agenda").select("id,titre,jour,notes").eq("type", "tache").eq("fait", false).lte("jour", jourLocal()).like("notes", "relance-auto demande:%").limit(100);
       for (const t of taches || []) {
         const id = String(t.notes || "").match(/demande:([0-9a-f-]{36})/i)?.[1];
         const { data: d } = id ? await sb.from("demandes").select("*").eq("id", id).maybeSingle() : { data: null };
         if (!d || !["en_cours", "nouveau"].includes(d.statut) || !d.contact?.email) { await sb.from("agenda").update({ fait: true }).eq("id", t.id); continue; }
-        const m = mailRelance(d, signature);
-        const r = await envoyerEmail({ a: d.contact.email, sujet: m.sujet, html: m.html, repondreA });
+        // Règle de Jules : rien ne part tout seul. La tâche devient « relance à valider » dans le QG.
         const nom = d.contact.nom || d.contact.telephone || "client";
-        if (!r.ok) { bilan.erreurs.push(`${nom} : relance non partie`); continue; }
-        await sb.from("agenda").update({ fait: true }).eq("id", t.id);
-        await sb.from("demandes").update({ note: ajouterNote(d.note, "✉️ relance automatique envoyée"), updated_at: new Date().toISOString() }).eq("id", d.id);
-        await sb.from("agenda").insert({ type: "tache", titre: `Appeler ${nom}${d.contact.telephone ? " (" + d.contact.telephone + ")" : ""} : relancé par e-mail, pas de réponse ?`, jour: dansJours(7), notes: `demande:${d.id}`, cree_par: "robot" });
-        bilan.relances.push(`${nom} (${sonProjet(d)})`);
+        await sb.from("agenda").update({ titre: `✉️ Relance à valider : ${nom} (${sonProjet(d)})`, notes: `valider-relance demande:${d.id}` }).eq("id", t.id);
+        bilan.a_valider.push(`${nom} (${sonProjet(d)})`);
       }
       return rep({ ok: true, ...bilan });
     }
@@ -110,6 +107,7 @@ Deno.serve(async (req) => {
     if (!c.email) return rep({ erreur: "Pas d'e-mail pour ce client : appelez-le." }, 400);
     const nom = c.nom || c.telephone || "client";
 
+    if (p.action === "ignorer") { await sb.from("agenda").update({ fait: true }).eq("fait", false).like("notes", `valider-relance demande:${d.id}%`); return rep({ ok: true }); }
     if (p.action === "infos" || p.action === "relancer") {
       const m = p.action === "infos" ? mailInfos(d, signature) : mailRelance(d, signature);
       const r = await envoyerEmail({ a: c.email, sujet: m.sujet, html: m.html, repondreA });
@@ -119,7 +117,7 @@ Deno.serve(async (req) => {
       // On retire les anciennes tâches de suivi de cette demande, puis on prévoit la suivante
       await sb.from("agenda").update({ fait: true }).eq("fait", false).like("notes", `%demande:${d.id}%`);
       const suivante = p.action === "infos"
-        ? { titre: `Relance auto de ${nom} (infos envoyées)`, jour: dansJours(10), notes: `relance-auto demande:${d.id}` }
+        ? { titre: `Relance de ${nom} à proposer (infos envoyées)`, jour: dansJours(10), notes: `relance-auto demande:${d.id}` }
         : { titre: `Appeler ${nom}${c.telephone ? " (" + c.telephone + ")" : ""} : relancé par e-mail, pas de réponse ?`, jour: dansJours(7), notes: `demande:${d.id}` };
       await sb.from("agenda").insert({ type: "tache", ...suivante, cree_par: moi });
       return rep({ ok: true, prochaine: suivante.jour });
