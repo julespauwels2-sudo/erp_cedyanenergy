@@ -419,7 +419,7 @@ const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const euroD = (n) => (Number(n) || 0).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 const dateC = (d) => d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "";
 const S = { open:null, cyclone:false, moi:null };
-const DATA = { demandes:[], devis:[], kbis:[], produits:[], pose:[], stock:[], receptions:0, sav:[], chantiers:[], impayes:[], rdv:[] };
+const DATA = { demandes:[], devis:[], kbis:[], produits:[], pose:[], stock:[], receptions:0, sav:[], chantiers:[], impayes:[], rdv:[], aValider:[], prix:[] };
 
 // Le stock est rangé par familles du catalogue (les quantités arriveront avec l'étape Stock)
 const BAIES = {
@@ -471,12 +471,15 @@ async function charger() {
   ]);
   DATA.chantiers = ch.error ? [] : (ch.data || []);
   const aujd = new Date().toLocaleDateString('en-CA');
-  const [fi, ag, va] = await Promise.all([
+  const [fi, ag, va, px] = await Promise.all([
     sb.from("factures").select("id,client_nom,reste_a_payer,echeance,statut").eq("statut", "impayee").limit(500),
     sb.from("agenda").select("id,type,titre,jour,heure_debut,fait").eq("jour", aujd).limit(50),
     // Relances proposées par le robot : rien ne part sans l'accord de Yann
     sb.from("agenda").select("id,titre,jour,notes,created_at").eq("fait", false).like("notes", "valider-relance%").order("jour").limit(100),
+    // Prix publics lus dans Dolibarr qui diffèrent du QG : Yann décide
+    sb.from("prix_dolibarr").select("produit_id,ref_dolibarr,libelle,prix_dolibarr,prix_qg,vu_le,produits(nom)").eq("statut", "a_valider").order("vu_le", { ascending: false }).limit(1000),
   ]);
+  DATA.prix = px.error ? [] : (px.data || []);
   DATA.aValider = va.error ? [] : (va.data || []);
   DATA.impayes = fi.error ? [] : (fi.data || []); DATA.rdv = ag.error ? [] : (ag.data || []).filter((x) => !x.fait);
   DATA.sav = sv.error ? [] : (sv.data || []);
@@ -1078,7 +1081,7 @@ const head=z=>`<header class="p-head"><button class="x" data-act="close" aria-la
   <nav class="postes" aria-label="Changer de poste">${POSTES.map(([k,l])=>{ const n=aFaireZone(k); return `<button type="button" data-poste="${k}" aria-current="${S.open===k}">${l}${n?`<b>${n}</b>`:''}</button>`; }).join('')}</nav></header>`;
 function aFaireZone(k){
   if(k==='stock') return DATA.receptions+alertesStock().length;
-  if(k==='cedyan') return DATA.aValider.length+groupesDem(demNouv().filter(d=>d.installateur!=='pose_enr')).length+devisSt('brouillon').length+devisSt('valide').length+aAppeler().length+DATA.kbis.length;
+  if(k==='cedyan') return DATA.aValider.length+DATA.prix.length+groupesDem(demNouv().filter(d=>d.installateur!=='pose_enr')).length+devisSt('brouillon').length+devisSt('valide').length+aAppeler().length+DATA.kbis.length;
   if(k==='enr') return groupesDem(DATA.pose.filter(d=>d.statut==='nouveau')).length+savATraiter().length;
   return 0;
 }
@@ -1096,6 +1099,14 @@ function render(){
     if(DATA.aValider.length) b+=col('valider','✉️ À valider par toi','Préparées par le QG. Rien ne part sans ton accord.',DATA.aValider.length,DATA.aValider.map(t=>{ const dv=(t.notes.match(/devis:([0-9a-f-]{36})/i)||[])[1], dm=(t.notes.match(/demande:([0-9a-f-]{36})/i)||[])[1], et=(t.notes.match(/etape:(r[123])/)||[])[1]||'';
       return `<article class="ct ct--haute"><div class="ct-h"><b>${esc(t.titre.replace(/^✉️ Relance à valider : /,''))}</b><span class="ct-age">${dateC(t.jour)}</span></div><p class="ct-e">👉 Relance par e-mail prête. Tu l'envoies ?</p>
       <div class="ct-b"><button type="button" class="b1" data-valider="envoyer" data-dv="${dv||''}" data-dm="${dm||''}" data-et="${et}">✉️ Envoyer</button>${dv?btnOuvrir('devis.html?d='+dv,'Voir le devis'):''}<button type="button" class="b2" data-valider="ignorer" data-dv="${dv||''}" data-dm="${dm||''}" data-et="${et}">Pas maintenant</button></div></article>`; }).join(''),'');
+    if(DATA.prix.length){ const n=DATA.prix.length, vus=DATA.prix.slice(0,60);
+      b+=col('prix','💶 Prix Dolibarr à valider','Le prix public a changé dans Dolibarr. Le QG ne change rien sans toi.',n,
+        (n>1?`<div class="ct-b" style="margin:0 0 8px"><button type="button" class="b1" data-prix="tout">✔ Prendre les ${n} prix Dolibarr</button></div>`:'')+
+        vus.map(x=>{ const nom=x.produits?.nom||x.libelle||x.ref_dolibarr, haus=x.prix_qg!=null&&+x.prix_dolibarr>+x.prix_qg;
+          return `<article class="ct"><div class="ct-h"><b>${esc(nom)}</b><span class="ct-age">${esc(x.ref_dolibarr)}</span></div>
+          <p class="ct-e">QG : ${x.prix_qg!=null?`<s>${euroD(x.prix_qg)}</s>`:'pas de prix'} → Dolibarr : <b>${euroD(x.prix_dolibarr)}</b>${x.prix_qg!=null?(haus?' ↑':' ↓'):''}</p>
+          <div class="ct-b"><button type="button" class="b1" data-prix="appliquer" data-id="${esc(x.produit_id)}">✔ Prendre ce prix</button><button type="button" class="b2" data-prix="ignorer" data-id="${esc(x.produit_id)}">Garder l'ancien</button></div></article>`; }).join('')+
+        (n>vus.length?`<p class="vide">… et ${n-vus.length} autres. Valide ceux-ci d'abord.</p>`:''),''); }
     b+=col('site','1. Nouvelles demandes','Arrivées par le site. Le plus urgent en haut.',dem.length,dem.map(carteDem).join(''),'Aucune nouvelle demande 👍');
     b+=col('todo','2. Devis à valider','Préparés tout seuls. Vérifie les prix, puis valide.',av.length,av.map(v=>carteDevis(v)).join(''),'Rien à valider.');
     b+=col('envoyer','3. À envoyer','Validés : un clic pour les envoyer au client.',pr.length,pr.map(v=>carteDevis(v)).join(''),'Rien à envoyer.');
@@ -1151,6 +1162,12 @@ pbody.addEventListener('click',async e=>{
   const pr=e.target.closest('[data-pro]'); if(pr){ const ok=pr.dataset.pro==='valide';
     if(!confirm(ok?'Valider ce compte pro ? Il recevra un e-mail et verra ses tarifs.':'Refuser ce compte pro ? Il recevra un e-mail.')) return;
     pr.disabled=true; try{ await appelFonction('equipe',{action:'decision_pro',id:pr.dataset.id,decision:pr.dataset.pro}); toast('✔',ok?'Compte validé, e-mail envoyé':'Compte refusé'); await rafraichir(); }catch(er){ pr.disabled=false; toast('Oups',er.message,'warn'); } return; }
+  const px=e.target.closest('[data-prix]'); if(px){ const tout=px.dataset.prix==='tout', ign=px.dataset.prix==='ignorer';
+    const ids=tout?DATA.prix.map(x=>x.produit_id):[px.dataset.id];
+    if(tout && !confirm(`Mettre les ${ids.length} prix publics du QG au prix de Dolibarr ?\nLes prochains devis publics utiliseront ces prix. Dolibarr n'est pas modifié.`)) return;
+    px.disabled=true; try{ const r=await appelFonction('dolibarr',{action:ign?'ignorer_prix':'appliquer_prix',produits:ids});
+      if(r&&r.ok===false) throw new Error(r.erreur||'refusé'); toast('✔',ign?'Ancien prix gardé':(tout?ids.length+' prix mis à jour':'Prix mis à jour')); await rafraichir();
+    }catch(er){ px.disabled=false; toast('Oups',er.message,'warn'); } return; }
   const v=e.target.closest('[data-valider]'); if(v){ const env=v.dataset.valider==='envoyer';
     if(env && !confirm('Envoyer cette relance par e-mail au client ?')) return;
     v.disabled=true; try{
@@ -1315,6 +1332,7 @@ function journee(forcer){
     [retard.length,'paiement en retard','paiements en retard',retard.length?euroR(retard)+' à récupérer':'','paiements.html',true],
     [DATA.rdv.length+savJour.length+duJour.length,'rendez-vous aujourd\'hui','rendez-vous aujourd\'hui',[...DATA.rdv.map((r)=>(r.heure_debut?String(r.heure_debut).slice(0,5).replace(':','h')+' ':'')+r.titre),...savJour.map((x)=>'SAV '+(x.nom||'')),...duJour.map((c)=>(c.date_pose===auj?'Pose ':'Visite ')+c.client_nom)].slice(0,3).join(' · '),'agenda.html'],
     [DATA.aValider.length,'relance prête, à valider','relances prêtes, à valider',"Rien ne part sans ton accord",'#valider',true],
+    [DATA.prix.length,'prix Dolibarr à valider','prix Dolibarr à valider',"Le prix public a changé dans Dolibarr",'#prix'],
     [demPrio('haute').length,'demande du site à rappeler vite','demandes du site à rappeler vite',demPrio('haute').map((d)=>d.contact?.nom||'').filter(Boolean).slice(0,3).join(', '),SITE+'/dashboard.html#demandes',true],
     [demNouv().length-demPrio('haute').length,'autre demande du site à traiter','autres demandes du site à traiter','Chaque carte dit quoi faire',SITE+'/dashboard.html#demandes'],
     [devisSt('brouillon').length,'devis à vérifier et valider','devis à vérifier et valider','Préparés tout seuls depuis le site','devis.html'],
@@ -1333,7 +1351,7 @@ function journee(forcer){
     :`<p class="j-ok">✅ Rien d'urgent : tout est à jour. Bonne journée !</p>`;
   z.hidden=false; document.getElementById('j-fermer').focus();
 }
-document.getElementById('j-liste').addEventListener('click',(e)=>{ const l=e.target.closest('a[href="#valider"]'); if(!l) return; e.preventDefault(); document.getElementById('journee').hidden=true; openZone('cedyan','valider'); });
+document.getElementById('j-liste').addEventListener('click',(e)=>{ const l=e.target.closest('a[href="#valider"],a[href="#prix"]'); if(!l) return; e.preventDefault(); document.getElementById('journee').hidden=true; openZone('cedyan',l.getAttribute('href').slice(1)); });
 document.getElementById('j-fermer').onclick=()=>{ document.getElementById('journee').hidden=true; };
 document.getElementById('journee').addEventListener('click',(e)=>{ if(e.target.id==='journee') e.currentTarget.hidden=true; });
 document.getElementById('btnJournee').onclick=()=>journee(true);
@@ -1349,7 +1367,8 @@ async function demarrer(){
   try{ await charger(); }catch(err){ toast('Oups','Données indisponibles : '+(err.message||err),'warn'); }
   hud(); refresh();
   // Lien de la notification « relances à valider » : on ouvre directement la colonne
-  if(new URLSearchParams(location.search).has('valider')){ S.viaValider=true; history.replaceState(null,'',location.pathname); openZone('cedyan','valider'); } else if(!S.viaValider) journee(false);
+  const qs=new URLSearchParams(location.search), via=qs.has('valider')?'valider':qs.has('prix')?'prix':'';
+  if(via){ S.viaValider=true; history.replaceState(null,'',location.pathname); openZone('cedyan',via); } else if(!S.viaValider) journee(false);
   majBtnNotifs();
   setInterval(async()=>{ if(document.hidden) return; try{ await charger(); refresh(); if(S.open){ const y=panel.scrollTop; render(); panel.scrollTop=y; } }catch{} },60000);
 }

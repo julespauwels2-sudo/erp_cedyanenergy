@@ -16,6 +16,8 @@
 //   facture_sav          : facture d'une intervention SAV payante (ENR Pose)
 //   synchro_factures     : met à jour les impayés, les devis signés, rattrape les devis pas encore recopiés
 //   relancer_facture     : envoie un rappel de paiement au client (au nom de la bonne société)
+//   appliquer_prix       : Yann valide des prix publics lus dans Dolibarr -> tarifs du QG (Dolibarr n'est jamais modifié)
+//   ignorer_prix         : Yann écarte un prix Dolibarr (il ne sera reproposé que si Dolibarr change encore)
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { cors } from "./cors.ts";
 import { client, DEFAUT, ErreurDoli, filtre, jour, ts, acces, type Config, type Doli, type Entite } from "./client.ts";
@@ -56,13 +58,15 @@ Deno.serve(async (req) => {
     const doli = client(cfg);
     let res: unknown;
     switch (p.action) {
-      case "synchro_stock": res = await synchroStock(sb, doli, cfg); break;
+      case "synchro_stock": res = await synchroStock(sb, doli, cfg, cleCron); break;
       case "rapprocher_produits": res = await rapprocherProduits(sb, doli); break;
       case "envoyer_devis": res = await envoyerDevis(sb, doli, cfg, String(p.devis_id || "")); break;
       case "facture_chantier": res = await factureChantier(sb, doli, cfg, String(p.chantier_id || ""), p.type === "solde" ? "solde" : "acompte", !!p.envoyer, p.pct); break;
       case "facture_sav": res = await factureSav(sb, doli, cfg, String(p.sav_id || ""), !!p.envoyer); break;
       case "synchro_factures": res = await synchroFactures(sb, doli, cfg); break;
       case "relancer_facture": res = await relancerFacture(sb, String(p.facture_id || "")); break;
+      case "appliquer_prix": res = await traiterPrix(sb, p.produits, "applique", qui); break;
+      case "ignorer_prix": res = await traiterPrix(sb, p.produits, "ignore", qui); break;
       case "test_brouillon": res = await testBrouillon(doli, cfg, p.entite === "cedyan" ? "cedyan" : "enr", Number(p.devis_id) || 0); break;
       case "lire_test": res = await lireTest(doli, p.entite === "cedyan" ? "cedyan" : "enr", Number(p.devis_id) || 0); break;
       default: return rep({ erreur: "Action inconnue" }, 400);
@@ -162,7 +166,7 @@ async function entrepot(sb: any, doli: Doli, cfg: Config): Promise<number> {
   return cfg.entrepot_id;
 }
 
-async function synchroStock(sb: any, doli: Doli, cfg: Config) {
+async function synchroStock(sb: any, doli: Doli, cfg: Config, cleCron: string | null = null) {
   // 1) Mouvements faits dans le QG (ventes, chantiers, réceptions, corrections) -> Dolibarr
   const { data: mvts } = await sb.from("stock_mouvements").select("*").or("envoye_dolibarr.is.null,envoye_dolibarr.eq.false").order("created_at").limit(200);
   const bloques = new Set<string>();
@@ -185,6 +189,7 @@ async function synchroStock(sb: any, doli: Doli, cfg: Config) {
   const produitDe = new Map<string, string>((prods || []).map((x: any) => [String(x.ref_dolibarr), x.id]));
   let page = 0, lus = 0;
   const lignes: any[] = [];
+  const prixLus = new Map<string, { ttc: number; libelle: string }>();
   while (page < 30) {
     const l = await doli.liste(`products?limit=200&page=${page}&mode=1&includestockdata=1&sortfield=t.rowid&sortorder=ASC`);
     if (!l.length) break;
@@ -198,6 +203,8 @@ async function synchroStock(sb: any, doli: Doli, cfg: Config) {
         stock_desire: p.desiredstock != null && p.desiredstock !== "" ? Number(p.desiredstock) : null,
         source: "dolibarr", maj_le: new Date().toISOString(),
       });
+      const ttc = prixPublic(p);
+      if (ttc > 0) prixLus.set(String(p.ref), { ttc, libelle: String(p.label || p.ref).slice(0, 200) });
       if (!(await lien(sb, "produit", String(p.ref), "cedyan"))) await lier(sb, "produit", String(p.ref), "cedyan", +p.id, p.ref);
     }
     if (l.length < 200) break;
@@ -212,7 +219,81 @@ async function synchroStock(sb: any, doli: Doli, cfg: Config) {
     const { error } = await sb.from("stock_articles").upsert(bloc, { onConflict: "ref" });
     if (error) throw new Error("Enregistrement du stock : " + error.message);
   }
-  return { mouvements_envoyes: envoyes, references_bloquees: [...bloques].slice(0, 20), produits_lus: lus, articles_mis_a_jour: lignes.length };
+  // 3) Prix publics : lecture seule, chaque écart est proposé à Yann (rien ne change tout seul)
+  let prix: unknown = null;
+  try { prix = await comparerPrix(sb, prixLus, produitDe, cleCron); }
+  catch (e) { prix = { erreur: (e as Error).message }; console.error("prix", (e as Error).message); }
+  return { mouvements_envoyes: envoyes, references_bloquees: [...bloques].slice(0, 20), produits_lus: lus, articles_mis_a_jour: lignes.length, prix };
+}
+
+/* ------------------------------------------------------------------ prix publics (Dolibarr fait foi, Yann valide) */
+
+// Prix de vente TTC affiché dans Dolibarr (niveau 1 si les prix multiples sont activés)
+function prixPublic(p: any): number {
+  const n = (v: any) => { const x = Number(v); return Number.isFinite(x) ? Math.round(x * 100) / 100 : 0; };
+  const mp = p.multiprices_ttc;
+  if (mp && typeof mp === "object") { const v = n(mp["1"] ?? mp[1]); if (v > 0) return v; }
+  return n(p.price_ttc) || n(p.price);
+}
+
+async function comparerPrix(sb: any, prixLus: Map<string, { ttc: number; libelle: string }>, produitDe: Map<string, string>, cleCron: string | null) {
+  const ids = [...produitDe.values()];
+  if (!ids.length || !prixLus.size) return { ecarts: 0, nouveaux: 0 };
+  const { data: tar, error: e1 } = await sb.from("tarifs").select("produit_id,prix_public").in("produit_id", ids);
+  if (e1) throw new Error("Lecture des tarifs : " + e1.message);
+  const { data: deja, error: e2 } = await sb.from("prix_dolibarr").select("produit_id,prix_dolibarr,statut");
+  if (e2) throw new Error("Table prix_dolibarr : " + e2.message);
+  const qg = new Map<string, number | null>((tar || []).map((t: any) => [t.produit_id, t.prix_public == null ? null : Number(t.prix_public)]));
+  const vu = new Map<string, any>((deja || []).map((x: any) => [x.produit_id, x]));
+  const aEcrire: any[] = [], aEffacer: string[] = [];
+  let ecarts = 0, nouveaux = 0;
+  for (const [ref, pid] of produitDe) {
+    const d = prixLus.get(ref);
+    if (!d) continue;
+    const actuel = qg.has(pid) ? qg.get(pid)! : null;
+    const avant = vu.get(pid);
+    const egal = actuel != null && Math.abs(actuel - d.ttc) < 0.005;
+    if (egal) { if (avant?.statut === "a_valider") aEffacer.push(pid); continue; }
+    ecarts++;
+    const memePrix = avant && Math.abs(Number(avant.prix_dolibarr) - d.ttc) < 0.005;
+    // Déjà proposé (ou écarté par Yann) pour ce même prix Dolibarr : on ne redemande pas
+    if (memePrix && (avant.statut === "a_valider" || avant.statut === "ignore")) continue;
+    nouveaux++;
+    aEcrire.push({ produit_id: pid, ref_dolibarr: ref, libelle: d.libelle, prix_dolibarr: d.ttc, prix_qg: actuel, statut: "a_valider", vu_le: new Date().toISOString(), traite_le: null, traite_par: null });
+  }
+  for (let i = 0; i < aEcrire.length; i += 300) {
+    const { error } = await sb.from("prix_dolibarr").upsert(aEcrire.slice(i, i + 300), { onConflict: "produit_id" });
+    if (error) throw new Error("Enregistrement des prix à valider : " + error.message);
+  }
+  // Le prix du QG est déjà le bon (corrigé à la main) : plus rien à valider
+  if (aEffacer.length) await sb.from("prix_dolibarr").delete().in("produit_id", aEffacer).eq("statut", "a_valider");
+  if (nouveaux && cleCron) await prevenirPrix(nouveaux, cleCron); // quand c'est le QG qui lance, Yann voit déjà la liste
+  return { ecarts, nouveaux };
+}
+
+async function prevenirPrix(n: number, cle: string) {
+  try {
+    await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/notifs`, { method: "POST", headers: { "Content-Type": "application/json", "x-cle-cron": cle },
+      body: JSON.stringify({ action: "evenement", type: "demande", id: "prix-" + new Date().toISOString().slice(0, 13), titre: `💶 ${n} prix Dolibarr à valider`, texte: "Le prix public a changé dans Dolibarr. Rien n'a bougé dans le QG : ouvre-le pour valider.", lien: "https://qg.cedyan-energy.net/?prix=1" }) });
+  } catch (_) { /* la notification est un plus */ }
+}
+
+async function traiterPrix(sb: any, produits: unknown, statut: "applique" | "ignore", qui: string) {
+  const ids = Array.isArray(produits) ? produits.map(String).filter(Boolean).slice(0, 2000) : [];
+  if (!ids.length) throw new Error("Aucun produit choisi");
+  const { data: lignes, error } = await sb.from("prix_dolibarr").select("produit_id,prix_dolibarr").in("produit_id", ids).eq("statut", "a_valider");
+  if (error) throw new Error(error.message);
+  let faits = 0;
+  for (const l of lignes || []) {
+    if (statut === "applique") {
+      // Seul le prix public du QG change ; le prix pro n'est pas touché, Dolibarr non plus
+      const { data: t } = await sb.from("tarifs").update({ prix_public: l.prix_dolibarr, updated_at: new Date().toISOString() }).eq("produit_id", l.produit_id).select("produit_id");
+      if (!t?.length) { const { error: e } = await sb.from("tarifs").insert({ produit_id: l.produit_id, prix_public: l.prix_dolibarr }); if (e) continue; }
+    }
+    await sb.from("prix_dolibarr").update({ statut, traite_le: new Date().toISOString(), traite_par: qui }).eq("produit_id", l.produit_id);
+    faits++;
+  }
+  return { [statut === "applique" ? "appliques" : "ignores"]: faits };
 }
 
 async function rapprocherProduits(sb: any, doli: Doli) {
