@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-zone="enr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -111,13 +111,15 @@ main{padding-top:24px}
 
 @media (max-width:640px){.hero-qg__sous{display:none}.hero-qg h1{font-size:1.5rem}.hero-qg__titre{margin-top:14px}.hero-qg__logo{width:120px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px}.kpi{padding:12px 14px}.kpi b{font-size:1.5rem}.kpi small{display:none}.onglets{flex-wrap:nowrap;overflow-x:auto;margin:0 -14px 14px;padding:2px 14px 6px}.onglet{flex:none}}
 </style>
+<link rel="stylesheet" href="qg-theme.css?v=1">
+<script src="qg-ui.js?v=1" defer></script>
 <script src="embed.js"></script>
 </head>
 <body>
 <header class="hero-qg">
   <div class="hero-qg__in">
     <div class="hero-qg__haut"><img class="hero-qg__logo" src="logo-cedyan.png" alt="Cedyan Energy" width="150" height="45"><nav><a href="/">← QG</a><a href="sav.html">SAV</a><a href="chantiers.html">Chantiers</a></nav><span class="esp"></span></div>
-    <div class="hero-qg__titre"><p class="hero-qg__kicker">Agenda</p><h1>Votre semaine, d'un coup d'œil</h1><p class="hero-qg__sous">Vos rendez-vous et vos tâches, avec les interventions SAV, les visites et les poses ajoutées toutes seules.</p></div>
+    <div class="hero-qg__titre"><p class="hero-qg__kicker">Agenda</p><h1>Agenda</h1><p class="hero-qg__sous">Rendez-vous, SAV, visites et poses de la semaine.</p></div>
     <div class="kpis" id="kpis"></div>
   </div>
 </header>
