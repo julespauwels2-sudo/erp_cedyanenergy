@@ -1375,7 +1375,7 @@ function majMenu(){
   document.querySelectorAll('.mu').forEach(m=>m.classList.toggle('ici',m.dataset.zone===zone));
   document.querySelectorAll('.mu-l').forEach(l=>{ const ici=pageOuverte?l.dataset.k===pageOuverte.k:(S.open==='cedyan'&&l.dataset.k==='demandes'&&(S.onglet||{}).cedyan==='site'); if(ici) l.setAttribute('aria-current','page'); else l.removeAttribute('aria-current'); });
 }
-function allerUnivers(zone,etape){ if(!fen.hidden){ fermerFenetre(); if(!fen.hidden) return; } document.getElementById('journee').hidden=true; fermerMenu(); openZone(zone,etape); }
+function allerUnivers(zone,etape){ if(!fen.hidden){ fermerFenetre(); if(!fen.hidden) return; } document.getElementById('journee').hidden=true; mBox.hidden=true; syncMissionBtn(); fermerMenu(); openZone(zone,etape); }
 document.addEventListener('click',(e)=>{
   const u=e.target.closest('[data-univers]'); if(u) return allerUnivers(u.dataset.univers,u.dataset.etape);
   const b=e.target.closest('[data-bas]'); if(b) return b.dataset.bas==='journee'?journee(true):QGChercher.ouvrir();
