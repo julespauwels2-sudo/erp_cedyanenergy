@@ -2,7 +2,7 @@
    CEDYAN ENERGY — Connexion par code (pros, équipe, QG)
    Les messageries pro (Microsoft 365, antivirus) ouvrent les liens reçus pour les vérifier :
    un lien de connexion classique était grillé avant que la personne clique.
-   Maintenant : un code à 6 chiffres, ou un bouton qui ne sert qu'au clic d'un humain.
+   Maintenant : un code, ou un bouton qui ne sert qu'au clic d'un humain.
    ========================================================= */
 (function () {
   "use strict";
@@ -26,7 +26,7 @@
   }
   async function verifierCode(sb, email, code) {
     const token = String(code || "").replace(/\D/g, "");
-    if (token.length !== 6) throw new Error("Le code fait 6 chiffres.");
+    if (token.length < 6 || token.length > 10) throw new Error("Tapez le code reçu par e-mail (8 chiffres).");
     let { error } = await sb.auth.verifyOtp({ email: String(email).trim().toLowerCase(), token, type: "email" });
     if (error) ({ error } = await sb.auth.verifyOtp({ email: String(email).trim().toLowerCase(), token, type: "magiclink" }));
     if (error) throw new Error(/expired|invalid/i.test(error.message) ? "Code incorrect ou expiré. Demandez-en un nouveau." : error.message);
