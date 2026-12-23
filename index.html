@@ -431,7 +431,7 @@ body.fen-ouverte .missions,body.fen-ouverte .nav-bas{display:none}
     <label class="sr" for="co-mdp">Mot de passe</label><input id="co-mdp" type="password" autocomplete="current-password" placeholder="Mot de passe">
     <button class="chip chip--jaune" type="submit">Se connecter</button>
     <button class="lien-co" type="button" id="co-lien">Première connexion ou mot de passe oublié ? Recevoir un code par e-mail</button>
-    <div id="co-code-zone" hidden style="gap:8px"><label class="sr" for="co-code">Code reçu</label><input id="co-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="Code à 6 chiffres" style="letter-spacing:.2em;font-weight:700"><button class="chip chip--jaune" type="button" id="co-code-ok">Valider le code</button></div>
+    <div id="co-code-zone" hidden style="gap:8px"><label class="sr" for="co-code">Code reçu</label><input id="co-code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="Code reçu par e-mail" style="letter-spacing:.2em;font-weight:700"><button class="chip chip--jaune" type="button" id="co-code-ok">Valider le code</button></div>
     <p class="co-msg" id="co-msg" role="status" aria-live="polite"></p>
   </form>
 </section>
@@ -1383,7 +1383,7 @@ document.getElementById('co-lien').addEventListener('click',async()=>{
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ msg.textContent="Saisis d'abord ton e-mail."; return; }
   msg.textContent='Envoi…';
   try{ await CedyanAcces.envoyer(em,'equipe',location.origin+location.pathname); }catch(e){ msg.textContent='Envoi impossible, réessaie dans une minute.'; return; }
-  msg.textContent='Si cette adresse a accès, un code à 6 chiffres vient de partir. Tape-le ici :';
+  msg.textContent='Si cette adresse a accès, un code vient de partir. Tape-le ici :';
   const z=document.getElementById('co-code-zone'); z.hidden=false; z.style.display='grid'; document.getElementById('co-code').focus();
 });
 document.getElementById('co-code-ok').addEventListener('click',async()=>{
@@ -1453,7 +1453,7 @@ async function demarrer(){
   majBtnNotifs();
   setInterval(async()=>{ if(document.hidden) return; try{ await charger(); refresh(); if(S.open){ const y=pbody.querySelector('.cols')?.scrollTop||0; render(); const c=pbody.querySelector('.cols'); if(c) c.scrollTop=y; } }catch{} },60000);
 }
-sb.auth.onAuthStateChange((ev)=>{ if(ev==='SIGNED_IN' && !S.moi) demarrer(); });
+sb.auth.onAuthStateChange((ev)=>{ if(ev==='SIGNED_IN' && !S.moi) setTimeout(demarrer,0); });
 requestAnimationFrame(loop);
 demarrer();
 })();
