@@ -74,3 +74,16 @@ dialog{border-radius:18px;border:0;box-shadow:0 20px 60px rgba(23,38,28,.3)}
 .jour.auj{border-color:var(--zc);box-shadow:inset 3px 0 0 var(--zc)}
 .ev{border-radius:10px}
 .barre-nav .btn.petit[aria-pressed="true"],.barre-nav button[aria-pressed="true"]{background:var(--zc);color:#fff;border-color:var(--zc)}
+/* Sous-écrans : champs de date, liens, choix, formulaires */
+.cal-btn .vide{border:0;background:none;padding:0;border-radius:0;font-size:inherit;color:#8C8778}
+.cal-btn{border-color:var(--trait-q)!important;min-height:44px}
+.cal-btn:hover{border-color:var(--zc)!important}
+.cal-btn::after{content:""!important;width:18px;height:18px;flex:none;background:var(--ink-2);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E") center/contain no-repeat}
+.cal-pop .g button.sel{background:var(--zc)!important}.cal-pop .g button.auj{box-shadow:inset 0 0 0 1.5px var(--zc)!important}
+main a:not(.btn):not(.item):not([class*="onglet"]){color:var(--zc);text-decoration-thickness:1.5px;text-underline-offset:3px}
+.grille button[aria-pressed="true"],.types button[aria-pressed="true"]{background:var(--zc)!important;color:#fff!important;border-color:var(--zc)!important}
+input:not([type=checkbox]):not([type=radio]),select,textarea{border-color:var(--trait-q)}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--zc);outline-offset:1px}
+input[type=checkbox],input[type=radio]{accent-color:var(--zc)}
+.carte h2,.formu h2,.entete h2{letter-spacing:-.015em;font-weight:800}
+.etapes button.ici{background:var(--zc)!important;color:#fff!important}
