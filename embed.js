@@ -10,6 +10,10 @@
     + ".embed .hero-qg__haut{min-height:0}.embed .kpis{margin-top:0}.embed .kpi{box-shadow:none!important;border:1px solid #e3e8ef}"
     + ".embed .hero-qg .etat{position:fixed;top:10px;right:12px;z-index:30;background:#14213D}";
   document.head.appendChild(st);
+  // Saisie en cours : le QG demande confirmation avant de changer de page (effacé dès qu'un bouton est cliqué)
+  document.addEventListener("input", function (e) { if (e.isTrusted && !/^(search|checkbox|radio)$/.test(e.target.type) && e.target.tagName !== "SELECT") window.__saisie = true; }, true);
+  document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("button")) window.__saisie = false; }, true);
+  document.addEventListener("submit", function () { window.__saisie = false; }, true);
   document.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest("a[href]"); if (!a || a.target === "_blank") return;
     var u = new URL(a.getAttribute("href"), location.href); if (u.origin !== location.origin) return;

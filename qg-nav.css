@@ -1,0 +1,11 @@
+/* QG : une couleur par univers, la même partout */
+[data-zone="cedyan"]{--zc:#1F4AA8;--zc-pale:#EDF1FA;--zi:#1F4AA8}
+[data-zone="enr"]{--zc:#0B7A70;--zc-pale:#E6F4F2;--zi:#0E9C8F}
+[data-zone="stock"]{--zc:#8A5F00;--zc-pale:#FBF3DF;--zi:#BC8200}
+/* Pages ouvertes seules : la barre du haut */
+.hero-qg__haut nav.nav-u{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}
+.hero-qg__haut nav.nav-u a{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;min-height:40px}
+.nav-u svg{width:16px;height:16px;flex:none}
+.hero-qg__haut nav.nav-u a[data-zone]{background:var(--zc-pale);color:var(--zc)}
+.hero-qg__haut nav.nav-u a[aria-current="page"]{background:var(--zc);color:#fff}
+.embed .hero-qg{border-bottom:0}

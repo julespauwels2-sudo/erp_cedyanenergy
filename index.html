@@ -16,21 +16,12 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
 <style>
 :root{
-  --sky1:#D6E6F2; --sky2:#F3F7FB;
-  --ink:#14213D; --ink-2:#4F5D78; --surface:#FFFFFF; --surface-2:#EEF3F8; --line:#D8E1EB;
+  /* Toujours en clair (même si l'ordinateur est en mode sombre) : tons Cedyan, sable et vert nuit */
+  --sky1:#E4ECDF; --sky2:#F8F7F1;
+  --ink:#17261C; --ink-2:#5F6B62; --surface:#FFFFFF; --surface-2:#F2F0E8; --line:#E6E3D8;
   --sun:#F5B700; --alert:#C2410C; --ok:#15803D;
-  --shadow:0 20px 44px -20px rgba(20,33,61,.4);
+  --shadow:0 12px 32px -16px rgba(23,38,28,.35);
   color-scheme:light;
-}
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --sky1:#0B1524; --sky2:#172843; --ink:#EAF0F8; --ink-2:#A3B3CA; --surface:#14223A; --surface-2:#1C2E4B; --line:#2B3F61;
-    --alert:#FB923C; --ok:#4ADE80; --shadow:0 20px 44px -20px rgba(0,0,0,.7); color-scheme:dark;
-  }
-}
-:root[data-theme="dark"]{
-  --sky1:#0B1524; --sky2:#172843; --ink:#EAF0F8; --ink-2:#A3B3CA; --surface:#14223A; --surface-2:#1C2E4B; --line:#2B3F61;
-  --alert:#FB923C; --ok:#4ADE80; --shadow:0 20px 44px -20px rgba(0,0,0,.7); color-scheme:dark;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
@@ -58,7 +49,7 @@ button[disabled]{opacity:.45;cursor:not-allowed}
 .chip b{background:var(--surface-2);padding:2px 8px;border-radius:8px;margin-left:4px}
 #btnCyclone[aria-pressed="true"]{background:#B91C1C;color:#fff}
 a.chip{text-decoration:none;color:inherit;display:inline-flex;align-items:center}
-.chip--jaune{background:var(--sun)!important;color:#14213D!important}
+.chip--jaune{background:#17261C!important;color:#fff!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .connexion{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 80% 10%,rgba(251,187,16,.2),transparent 55%),#08170d}
 .connexion[hidden]{display:none}
@@ -238,8 +229,8 @@ canvas{touch-action:none}
   .actions .chip{box-shadow:none;text-align:left;min-height:48px;font-size:15px;background:rgba(127,140,160,.1)}
   .actions .doublon{display:none}
   .nav-bas{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));background:var(--surface);border-radius:22px;box-shadow:var(--shadow);z-index:5;padding:4px}
-  .nav-bas a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;font-size:11px;font-weight:700;color:var(--ink);text-decoration:none;border-radius:16px;text-align:center;line-height:1.1}
-  .nav-bas a:active{background:rgba(127,140,160,.15)}
+  .nav-bas button{border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;font-size:11px;font-weight:700;color:var(--ink);text-decoration:none;border-radius:16px;text-align:center;line-height:1.1}
+  .nav-bas button:active{background:rgba(127,140,160,.15)}
   .nav-bas span{font-size:21px;line-height:1}
   .nav-bas .plus span{width:38px;height:38px;border-radius:50%;background:var(--sun);color:#14213D;display:grid;place-items:center;font-weight:800;font-size:24px}
   .missions{top:auto!important;bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;max-height:52vh;overflow:auto;z-index:7}
@@ -252,24 +243,39 @@ canvas{touch-action:none}
 }
 @media (prefers-reduced-motion: reduce){ *{transition:none!important;animation:none!important} }
 /* ---- Ma journée : l'écran simple du matin ---- */
+/* Rappel express : une nouvelle demande du site se rappelle dans les 15 minutes */
+#rappel{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:35;width:min(380px,calc(100vw - 32px));background:#fff;color:#17261C;border-radius:18px;box-shadow:0 18px 50px -14px rgba(8,23,13,.45);border:1px solid #E6E3D8;overflow:hidden;font-size:14px}
+#rappel[hidden]{display:none}
+#rappel .r-barre{height:4px;background:#ECE9DF}#rappel .r-barre i{display:block;height:100%;background:#0E9C8F;transition:width .6s}
+#rappel.retard .r-barre i{background:#DC2626}
+#rappel .r-in{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:12px 14px 14px}
+#rappel .r-k{grid-column:1/-1;margin:0;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#0b7a70}
+#rappel.retard .r-k{color:#B42318}
+#rappel .r-nom{margin:0;font-size:16px;font-weight:800;line-height:1.25}
+#rappel .r-sous{margin:0;color:#5F6B62;font-size:13px}
+#rappel .r-go{grid-row:2/4;grid-column:2;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:12px;background:#0E9C8F;color:#fff;font-weight:800;text-decoration:none}
+#rappel.retard .r-go{background:#DC2626}
+#rappel .r-plus{grid-column:1/-1;margin:4px 0 0;font-size:12.5px;color:#5F6B62}
+#rappel .r-x{position:absolute;top:8px;right:8px;border:0;background:none;color:#8C8778;font-size:18px;cursor:pointer;width:28px;height:28px;border-radius:8px}
+#rappel .r-x:hover{background:#F6F5EF}
+body.fen-ouverte #rappel{display:none}
 #journee[hidden]{display:none!important}
-#journee{position:fixed;inset:0;z-index:60;background:rgba(8,23,13,.72);display:flex;align-items:flex-start;justify-content:center;padding:max(18px,env(safe-area-inset-top)) 14px 18px;overflow-y:auto}
-#journee .j-carte{background:#fff;color:#16241a;border-radius:24px;max-width:620px;width:100%;padding:24px 22px;box-shadow:0 30px 60px -20px rgba(0,0,0,.6);font-size:17px}
-#journee h2{margin:0;font-size:1.7rem;font-weight:900;letter-spacing:-.02em;color:#14551f}
-#journee .j-date{margin:2px 0 16px;color:#56665b}
-#journee ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-#journee a.j-l{display:flex;align-items:center;gap:14px;text-decoration:none;color:#16241a;background:#f3f6f2;border-radius:16px;padding:14px 16px;min-height:64px;border:2px solid transparent}
-#journee a.j-l:hover,#journee a.j-l:focus-visible{border-color:#fbbb10}
-#journee a.j-l.urg{background:#fdecea}
-#journee .j-n{font-size:1.7rem;font-weight:900;min-width:48px;text-align:center;color:#14551f}
-#journee .urg .j-n{color:#b42318}
-#journee .j-t{flex:1;line-height:1.25}#journee .j-t small{display:block;color:#56665b;font-size:.85rem}
-#journee .j-go{font-size:1.4rem;color:#56665b}
-#journee .j-ok{background:#e7f3e7;border-radius:16px;padding:18px;font-size:1.1rem}
-#journee .j-bas{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
-#journee .j-bas button,#journee .j-bas a{flex:1 1 200px;min-height:54px;border-radius:999px;font:inherit;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;text-decoration:none}
-#journee .j-magasin{background:#fbbb10;border:0;color:#16241a}
-#journee .j-sec{background:#fff;border:2px solid #dfe7e0;color:#16241a}
+#journee{position:fixed;inset:0;z-index:60;background:rgba(23,38,28,.55);display:flex;align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top)) 14px 14px}
+#journee .j-carte{background:#F6F5EF;color:#17261C;border-radius:22px;max-width:640px;width:100%;max-height:calc(100dvh - 28px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 70px -20px rgba(0,0,0,.55);font-size:15px;color-scheme:light}
+#journee .j-tete{background:#fff;padding:20px 22px 14px;border-bottom:1px solid #E6E3D8}
+#journee h2{margin:0;font-size:1.45rem;font-weight:800;letter-spacing:-.015em;color:#17261C}
+#journee .j-date{margin:3px 0 0;color:#5F6B62;font-size:14px}
+#journee #j-liste{overflow-y:auto;padding:14px 16px;flex:1;min-height:0}
+#journee ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#journee a.j-l{display:flex;align-items:center;gap:14px;text-decoration:none;color:#17261C;background:#fff;border-radius:14px;padding:11px 14px;min-height:56px;border:1px solid #E6E3D8;position:relative}
+#journee a.j-l:hover,#journee a.j-l:focus-visible{border-color:#17261C}
+#journee .j-t{flex:1;line-height:1.3;font-weight:700}#journee .j-t small{display:block;color:#5F6B62;font-size:.82rem;font-weight:500;margin-top:1px}
+#journee .j-go{font-size:1.3rem;color:#8C8778}
+#journee .j-ok{background:#fff;border:1px solid #E6E3D8;border-radius:14px;padding:18px;font-size:1.05rem}
+#journee .j-bas{display:flex;gap:10px;flex-wrap:wrap;padding:12px 16px 16px;background:#fff;border-top:1px solid #E6E3D8;margin:0}
+#journee .j-bas button,#journee .j-bas a{flex:1 1 200px;min-height:48px;border-radius:12px;font:inherit;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;text-decoration:none}
+#journee .j-magasin{background:#17261C;border:0;color:#fff}
+#journee .j-sec{background:#fff;border:1.5px solid #E6E3D8;color:#17261C}
 /* ===== Écran de poste : plein écran, une étape à la fois =====
    Toujours en clair, même si l'ordinateur est en mode sombre : on fixe nos propres couleurs ici.
    Tons Cedyan : vert profond, jaune soleil, fond sable clair. */
@@ -352,12 +358,13 @@ canvas{touch-action:none}
 .pas-l{margin:0;font-size:13px;font-weight:700;color:#0b7a70}
 .etapes{display:none}
 .gros{margin:0;font-size:26px;font-weight:800;color:var(--ink)}
-#fen{position:fixed;inset:0;z-index:40;background:rgba(20,33,61,.45);display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top,0px)) 12px 12px}
+#fen{position:fixed;inset:0;z-index:40;background:rgba(23,38,28,.42);display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top,0px)) 12px 12px}
 #fen[hidden]{display:none}
-.fen-barre{display:flex;align-items:center;gap:12px;background:#14213D;color:#fff;border-radius:18px 18px 0 0;padding:8px 10px}
-.fen-barre button{border:0;background:#F5B700;color:#14213D;font:inherit;font-weight:800;border-radius:12px;min-height:42px;padding:0 16px;cursor:pointer}
-.fen-barre b{flex:1;font-size:17px}.fen-barre a{color:#fff;text-decoration:none;font-size:20px;padding:0 10px}
-#fen-frame{flex:1;border:0;width:100%;background:#fff;border-radius:0 0 18px 18px}
+.fen-barre{display:flex;align-items:center;gap:12px;background:#fff;color:#17261C;border-radius:18px 18px 0 0;padding:8px 10px;border-bottom:1px solid #E6E3D8}
+.fen-barre button{display:inline-flex;align-items:center;gap:6px;border:0;background:#F6F5EF;color:#17261C;font:inherit;font-weight:800;border-radius:12px;min-height:42px;padding:0 16px;cursor:pointer}
+.fen-barre button:hover{background:#ECEADF}
+.fen-barre b{flex:1;font-size:17px;color:#17261C}.fen-barre a{color:#5F6B62;text-decoration:none;font-size:20px;padding:0 10px}
+#fen-frame{flex:1;border:0;width:100%;background:#F6F5EF;border-radius:0 0 18px 18px}
 body.fen-ouverte .missions,body.fen-ouverte .nav-bas{display:none}
 @media (max-width:760px){
   .p-head{flex-wrap:wrap;gap:8px;padding:8px 10px}.p-head .x span{display:none}.p-head .x{padding:0 8px}
@@ -371,6 +378,12 @@ body.fen-ouverte .missions,body.fen-ouverte .nav-bas{display:none}
   #fen{padding:env(safe-area-inset-top,0px) 0 0}.fen-barre{border-radius:0}#fen-frame{border-radius:0}
 }
 </style>
+<link rel="stylesheet" href="qg-nav.css?v=1">
+<link rel="stylesheet" href="qg-menu.css?v=2">
+<script src="qg-ui.js?v=2" defer></script>
+<script src="qg-nav.js?v=1"></script>
+<script src="qg-chercher.js?v=1"></script>
+<script src="qg-arranger.js?v=1"></script>
 </head>
 <body>
 <canvas id="c" aria-label="Vue 3D du magasin de Yann"></canvas>
@@ -383,45 +396,45 @@ body.fen-ouverte .missions,body.fen-ouverte .nav-bas{display:none}
       <p class="lvl"><b id="lvl">Niveau 4</b><span class="xpbar"><i id="xpfill"></i></span><span id="xptxt"></span></p>
     </div>
   </div>
-  <button class="chip seul-mobile" id="btnMissions2" aria-label="Missions du jour">🎯 <b id="mcount2">0/4</b></button>
-  <button class="chip seul-mobile" id="btnMenu" aria-expanded="false" aria-controls="menu-actions" aria-label="Menu">☰</button>
-  <div class="actions" id="menu-actions">
-    <button class="chip chip--jaune" id="btnJournee" type="button">☀️ Ma journée</button>
-    <a class="chip chip--jaune doublon" href="devis.html?nouveau">Faire un devis</a>
-    <a class="chip" href="paiements.html">💶 Paiements</a>
-    <a class="chip doublon" href="devis.html">Devis</a>
-    <a class="chip doublon" href="agenda.html">Agenda</a>
-    <a class="chip" href="stock.html">Stock</a>
-    <a class="chip doublon" href="chantiers.html">Chantiers</a>
-    <a class="chip doublon" href="sav.html">SAV</a>
-    <a class="chip" href="https://cedyan-energy.net/dashboard.html" target="_blank" rel="noopener">Tableau de bord</a>
-    <a class="chip" href="terrain.html">Équipe terrain</a>
-    <button class="chip" id="btnNotifs" type="button">🔔 Notifications</button>
-    <button class="chip" id="btnMissions" aria-expanded="true" aria-controls="missions">Missions du jour <b id="mcount">0/4</b></button>
-    <button class="chip" id="btnSortir">Quitter</button>
-  </div>
+  <button class="chip seul-mobile" id="btnMissions2" aria-label="Missions du jour"><b id="mcount2">0/4</b></button>
+  <button class="chip seul-mobile" id="btnMenu" aria-expanded="false" aria-controls="menu-actions" aria-label="Menu"></button>
 </header>
+<nav class="menu" id="menu-actions" aria-label="Menu du QG">
+  <button class="mn-ch" id="btnChercher" type="button"><span>Rechercher</span><kbd>Ctrl K</kbd></button>
+  <div class="mn-2">
+    <button class="mn-j" id="btnJournee" type="button"><span>Ma journée</span><b id="nb-journee" hidden></b></button>
+    <a class="mn-d" href="devis.html?nouveau"><span>Faire un devis</span></a>
+  </div>
+  <div id="menu-univers"></div>
+  <div class="mn-bas">
+    <button id="btnMissions" type="button" aria-expanded="false" aria-controls="missions"><span>Missions du jour</span> <b id="mcount">0/4</b></button>
+    <button id="btnArranger" type="button"><span>Arranger le menu</span></button>
+    <button id="btnNotifs" type="button"><span>Notifications</span></button>
+    <button id="btnSortir" type="button"><span>Quitter</span></button>
+  </div>
+</nav>
 
-<section id="missions" class="missions" aria-label="Missions du jour">
+<section id="missions" class="missions" hidden aria-label="Missions du jour">
   <h2>Missions du jour</h2>
   <ul id="mlist"></ul>
 </section>
 
-<section id="journee" role="dialog" aria-modal="true" aria-labelledby="j-titre" hidden><div class="j-carte"><h2 id="j-titre">Bonjour</h2><p class="j-date" id="j-date"></p><div id="j-liste"></div>
-  <div class="j-bas"><button class="j-magasin" id="j-fermer" type="button">🏪 Voir mon magasin</button><a class="j-sec" href="devis.html?nouveau">＋ Faire un devis</a></div></div></section>
+<section id="journee" role="dialog" aria-modal="true" aria-labelledby="j-titre" hidden><div class="j-carte"><div class="j-tete"><h2 id="j-titre" tabindex="-1" style="outline:0">Bonjour</h2><p class="j-date" id="j-date"></p></div><div id="j-liste"></div>
+  <div class="j-bas"><button class="j-magasin" id="j-fermer" type="button">Voir mon magasin</button><a class="j-sec" href="devis.html?nouveau">Faire un devis</a></div></div></section>
 <div id="labels"></div>
 <button class="chip" id="recentrer" hidden aria-label="Revenir à la vue d'ensemble">⤾ Vue d'ensemble</button>
 <nav class="nav-bas" aria-label="Accès rapide">
-  <a href="devis.html"><span aria-hidden="true">📄</span>Devis</a>
-  <a href="agenda.html"><span aria-hidden="true">📅</span>Agenda</a>
-  <a class="plus" href="devis.html?nouveau"><span aria-hidden="true">＋</span>Nouveau</a>
-  <a href="chantiers.html"><span aria-hidden="true">🏠</span>Chantiers</a>
-  <a href="sav.html"><span aria-hidden="true">🛠️</span>SAV</a>
+  <button type="button" data-bas="journee">Ma journée</button>
+  <button type="button" data-zone="cedyan" data-univers="cedyan">Cedyan</button>
+  <button type="button" class="plus" data-bas="chercher">Chercher</button>
+  <button type="button" data-zone="enr" data-univers="enr">ENR Pose</button>
+  <button type="button" data-zone="stock" data-univers="stock">Stock</button>
 </nav>
 <aside id="panel" aria-hidden="true" aria-labelledby="ptitle"><div id="pbody"></div></aside>
-<section id="fen" hidden aria-label="Fenêtre"><div class="fen-barre"><button type="button" id="fen-fermer">← Retour</button><b id="fen-titre"></b><a id="fen-neuf" href="#" target="_blank" rel="noopener" title="Ouvrir dans un nouvel onglet">↗</a></div><iframe id="fen-frame" title="Page du QG"></iframe></section>
+<section id="fen" hidden aria-label="Fenêtre"><div class="fen-barre"><button type="button" id="fen-fermer">Magasin</button><i id="fen-ico" aria-hidden="true"></i><b id="fen-titre"></b><button type="button" id="fen-ch" aria-label="Rechercher"></button><a id="fen-neuf" href="#" target="_blank" rel="noopener" title="Ouvrir dans un nouvel onglet">↗</a></div><iframe id="fen-frame" title="Page du QG"></iframe></section>
 <p class="hint" id="hint">Les points orange demandent ton attention. Clique dessus pour voir.</p>
 <div id="toasts" aria-live="polite"></div>
+<aside id="rappel" hidden aria-live="polite"></aside>
 <section class="connexion" id="connexion" hidden>
   <form class="connexion__carte" id="form-co" novalidate>
     <img src="logo-cedyan.png" alt="Cedyan Energy" width="180" height="54">
@@ -447,7 +460,8 @@ const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const V3 = (x,y,z)=>new THREE.Vector3(x,y,z);
 const euro = n => n.toLocaleString('fr-FR') + ' €';
 const pl = (n,s,p) => n + ' ' + (n>1 ? (p||s+'s') : s);
-const MOBILE = () => innerWidth < 760;
+const MOBILE = () => innerWidth <= 760;
+const MENU_L = () => MOBILE() ? 0 : 248;
 
 /* =============== Données réelles (base Supabase de Cedyan) =============== */
 const SUPA_URL = "https://uotqqkhraqxtlssgavlm.supabase.co";
@@ -500,7 +514,7 @@ async function parPaquets(fn) {
 }
 async function charger() {
   const [dm, dv, kb, pr, st, rc, sv, ch] = await Promise.all([
-    sb.from("demandes").select("id,created_at,type,statut,contact,installateur,profil,pour_quand,priorite,message,reponses,panier").order("created_at", { ascending: false }).limit(300),
+    sb.from("demandes").select("id,created_at,updated_at,type,statut,contact,installateur,profil,pour_quand,priorite,message,reponses,panier").order("created_at", { ascending: false }).limit(300),
     sb.from("devis").select("id,demande_id,numero,statut,total_ttc,created_at,envoye_le,accepte_le,valide_jusqu,a_appeler,vu_le,demande:demandes(contact)").order("created_at", { ascending: false }).limit(500),
     sb.from("comptes_pro").select("id,entreprise,nom,metier,statut,created_at").eq("statut", "en_attente").order("created_at"),
     parPaquets(() => sb.from("produits").select("id,cat,actif,produits_prive(dispo)").order("id")),
@@ -563,7 +577,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30,1,1,900);   // vraie perspective : la ville prend de la profondeur
 let BASE=42;                                                  // distance de la caméra pour le zoom 1
 const OFFSET = V3(24,19,24);
-scene.fog = new THREE.Fog(0x101c2e, 95, 230);   // la ville se fond au loin
+scene.fog = new THREE.Fog(0xE9EFE3, 95, 230);   // la ville se fond au loin
 const hemi = new THREE.HemisphereLight(0xEAF4FF, 0xB9A88A, 0.75); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xFFF4DE, 0.95);
 sun.position.set(12,24,8); sun.castShadow = true; sun.shadow.mapSize.set(2048,2048);
@@ -925,8 +939,11 @@ function pick(cx,cy){
 /* Caméra */
 const view={target:V3(0,0,0), zoom:REDUCED?1:.72, yaw:0}, goal={target:V3(0,0,0), zoom:1, yaw:0}, vueGenerale={x:0, zoom:1};
 function resize(){ const w=innerWidth, h=innerHeight, a=w/h; renderer.setSize(w,h,false);
-  const t=Math.tan(THREE.MathUtils.degToRad(camera.fov/2)); BASE=Math.max(11.2/t,16.5/(t*a));   // le magasin entier à l'écran, quel que soit le format
-  camera.aspect=a; camera.updateProjectionMatrix(); }
+  const t=Math.tan(THREE.MathUtils.degToRad(camera.fov/2)); BASE=Math.max(11.2/t,16.5/(t*Math.max(.4,(w-MENU_L())/h)));   // le magasin entier à l'écran, quel que soit le format
+  scene.fog.near=BASE*2.3; scene.fog.far=BASE*5.5;   // même profondeur sur téléphone et grand écran
+  camera.aspect=a; const m=MENU_L();   // le magasin se centre dans la place laissée libre par le menu
+  if(m) camera.setViewOffset(w,h,-m/2,0,w,h); else camera.clearViewOffset();
+  camera.updateProjectionMatrix(); }
 addEventListener('resize',()=>{ resize(); if(S.open) focusZone(S.open); });
 resize();
 function focusZone(id){
@@ -1047,10 +1064,10 @@ const panel=document.getElementById('panel'), pbody=document.getElementById('pbo
 const mBox=document.getElementById('missions'), mBtn=document.getElementById('btnMissions'); let mWasOpen=null;
 function openZone(id,hot){
   if(id!=='quartier' && hot!=='fiche') S.chantier=null;
-  const first=!S.open; S.open=id; panel.style.setProperty('--zc',ZONES[id].css);
+  const first=!S.open; S.open=id; panel.dataset.zone=id==='quartier'?'enr':id;
   if(hot){ S.onglet=S.onglet||{}; S.onglet[id]=HOTSEC[hot]||hot; }
   render();
-  panel.classList.add('open'); panel.setAttribute('aria-hidden','false'); focusZone(id); hideHint();
+  panel.classList.add('open'); panel.setAttribute('aria-hidden','false'); focusZone(id); hideHint(); majMenu();
   if(first){ mWasOpen=!mBox.hidden; mBox.hidden=true; syncMissionBtn(); }
   requestAnimationFrame(()=>{
     const cc=pbody.querySelector('.cols'); if(cc) cc.scrollTop=0;
@@ -1058,7 +1075,7 @@ function openZone(id,hot){
   });
 }
 function closePanel(){
-  const was=S.open; S.open=null; S.chantier=null; panel.classList.remove('open'); panel.setAttribute('aria-hidden','true');
+  const was=S.open; S.open=null; S.chantier=null; panel.classList.remove('open'); panel.setAttribute('aria-hidden','true'); majMenu();
   if(!S.libre){ goal.target.set(vueGenerale.x,0,0); goal.zoom=vueGenerale.zoom; } if(mWasOpen && !MOBILE()){ mBox.hidden=false; syncMissionBtn(); }
   if(was) labelEls[was].focus({preventScroll:true});
 }
@@ -1119,7 +1136,7 @@ function carteDevis(v,{tel=true,note=''}={}){
     <div class="ct-b">${btnOuvrir('devis.html?d='+v.id,v.statut==='brouillon'?'✅ Vérifier et valider':v.statut==='valide'?'📤 Envoyer':'Ouvrir',v.statut==='envoye'&&!v.a_appeler?'b2':'b1')}${tel?btnTel(t,'📞'):''}</div></article>`;
 }
 const col=(id,titre,aide,n,corps,vide)=>`<section class="col" id="h-${id}"><header class="col-h"><h3>${titre}</h3><b class="nb ${n?'':'zero'}">${n}</b></header><p class="col-a">${aide}</p><div class="col-l">${n?corps:`<p class="vide">${vide}</p>`}</div></section>`;
-const head=z=>`<header class="p-head"><button class="x" data-act="close" aria-label="Retour au magasin">${ICO.retour}<span>Magasin</span></button><h2 id="ptitle" class="sr">${z.name}</h2>
+const head=z=>`<header class="p-head"><button class="x" data-act="close" aria-label="Retour au magasin">${ICO.retour}<span>Magasin</span></button><i class="p-ico" aria-hidden="true">${QGNav.ICONES[S.open==='quartier'?'chantiers':S.open]}</i><h2 id="ptitle">${z.name}</h2>
   <nav class="postes" aria-label="Changer de poste">${POSTES.map(([k,l])=>{ const n=aFaireZone(k); return `<button type="button" data-poste="${k}" aria-current="${S.open===k}" style="--pc:${ZONES[k].css}"><i></i>${l.replace(/^\S+\s/,'')}${n?`<b>${n}</b>`:''}</button>`; }).join('')}</nav><div class="p-act"></div></header>`;
 function aFaireZone(k){
   if(k==='stock') return DATA.receptions+alertesStock().length;
@@ -1158,7 +1175,7 @@ function render(){
           <div class="lp-a">${x.prix_qg!=null?`<s>${euroD(x.prix_qg)}</s>`:'aucun'}</div>
           <div class="lp-n"><b>${euroD(x.prix_dolibarr)}</b>${x.prix_qg!=null?`<span class="${haus?'up':'down'}">${haus?'▲':'▼'}</span>`:''}</div>
           <div class="lp-b"><button type="button" class="b1" data-prix="appliquer" data-id="${esc(x.produit_id)}">Prendre</button><button type="button" class="b2" data-prix="ignorer" data-id="${esc(x.produit_id)}">Garder l'ancien</button></div></div>`; }).join(''),''); }
-    h+=`<div class="p-resume"><span>💰 Signé ce mois : <b>${euroD(signesMois().reduce((a,d)=>a+(+d.total_ttc||0),0))}</b></span><button type="button" class="b1" data-fen="devis.html?nouveau">＋ Faire un devis</button><button type="button" class="b2" data-fen="devis.html">Tous les devis</button></div>`;
+    h+=`<div class="p-resume"><span>Signé ce mois : <b>${euroD(signesMois().reduce((a,d)=>a+(+d.total_ttc||0),0))}</b></span><button type="button" class="b1" data-fen="devis.html?nouveau">＋ Faire un devis</button><button type="button" class="b2" data-fen="devis.html">Tous les devis</button></div>`;
   }
   if(id==='enr'){
     const pose=groupesDem(DATA.pose), sav=[...DATA.sav].sort((a,b)=>({urgent:0,normal:1,faible:2}[a.priorite]??1)-({urgent:0,normal:1,faible:2}[b.priorite]??1));
@@ -1235,7 +1252,7 @@ async function appelFonction(nom,corps){
   const j=await r.json().catch(()=>({})); if(!r.ok || j.erreur) throw new Error(j.erreur||('Erreur '+r.status)); return j;
 }
 pbody.addEventListener('click',async e=>{
-  const og=e.target.closest('[data-onglet]'); if(og){ S.onglet[S.open]=og.dataset.onglet; render(); return; }
+  const og=e.target.closest('[data-onglet]'); if(og){ S.onglet[S.open]=og.dataset.onglet; render(); majMenu(); return; }
   const po=e.target.closest('[data-poste]'); if(po){ S.chantier=null; openZone(po.dataset.poste); return; }
   const x=e.target.closest('[data-act="close"]'); if(x){ closePanel(); return; }
   const f=e.target.closest('[data-fen]'); if(f){ ouvrirFenetre(f.dataset.fen); return; }
@@ -1269,17 +1286,23 @@ pbody.addEventListener('click',async e=>{
 
 /* Fenêtre : devis, SAV, chantiers, stock… s'ouvrent dans le QG, sans quitter le magasin */
 const fen=document.getElementById('fen'), fenFrame=document.getElementById('fen-frame'), fenTitre=document.getElementById('fen-titre');
-const TITRES_F={'devis.html':'Devis','sav.html':'SAV','chantiers.html':'Chantiers','stock.html':'Stock','agenda.html':'Agenda','paiements.html':'Paiements'};
+const TITRES_F={'devis.html':'Devis','sav.html':'SAV','chantiers.html':'Chantiers','stock.html':'Stock','agenda.html':'Agenda','paiements.html':'Paiements','terrain.html':'Équipe terrain'};
+let pageOuverte=null;
+// Une saisie en cours dans la fenêtre (rien cliqué depuis) : on demande avant de la perdre
+const peutQuitter=()=>{ let w=null; try{ w=!fen.hidden&&fenFrame.contentWindow.__saisie; }catch{} return !w || confirm('Tu as une saisie en cours sur cette page. La quitter sans enregistrer ?'); };
 function ouvrirFenetre(page){
+  if(!peutQuitter()) return;
   const u=new URL(page,location.href); u.searchParams.set('embed','1');
-  fenTitre.textContent=TITRES_F[u.pathname.split('/').pop()]||'';
+  const r=QGNav.trouver(page); pageOuverte=r;
+  fenTitre.textContent=(r&&r.nom)||TITRES_F[u.pathname.split('/').pop()]||'';
+  fen.dataset.zone=r?r.zone:''; document.getElementById('fen-ico').innerHTML=r?QGNav.ICONES[r.k]:'';
   document.getElementById('fen-neuf').href=page;
   fenFrame.src=u.pathname.slice(1)+u.search; fen.hidden=false; document.body.classList.add('fen-ouverte');
-  menuAct.classList.remove('ouvert');
+  fermerMenu(); majMenu();
 }
-function fermerFenetre(){ fen.hidden=true; fenFrame.src='about:blank'; document.body.classList.remove('fen-ouverte'); rafraichir(); }
+function fermerFenetre(){ if(!peutQuitter()) return; fen.hidden=true; pageOuverte=null; majMenu(); fenFrame.src='about:blank'; document.body.classList.remove('fen-ouverte'); rafraichir(); }
 document.getElementById('fen-fermer').onclick=fermerFenetre;
-addEventListener('message',e=>{ if(e.origin===location.origin && e.data==='qg-fermer') fermerFenetre(); });
+addEventListener('message',e=>{ if(e.origin!==location.origin) return; if(e.data==='qg-fermer') fermerFenetre(); if(e.data==='qg-chercher') QGChercher.ouvrir(); });
 // Les liens vers les pages du QG (barre du haut, barre du bas, Ma journée) s'ouvrent dans la fenêtre
 document.addEventListener('click',e=>{
   const l=e.target.closest('a[href]'); if(!l || l.target==='_blank' || e.metaKey || e.ctrlKey) return;
@@ -1324,17 +1347,52 @@ function refresh(){
     const avant=J.vu[m.id]||0; if(m.p>avant){ gain((m.p-avant)*15, m.t); J.vu[m.id]=m.p; }
     if(m.n>0 && m.p>=m.n && !J.fait[m.id]){ J.fait[m.id]=true; setTimeout(()=>gain(50,'Mission terminée : '+m.t.toLowerCase()),800); }
   });
-  sauverJeu(); rebuild(); updateLabels();
+  sauverJeu(); rebuild(); updateLabels(); majRappel(); majMenu();
 }
-document.getElementById('mlist').addEventListener('click',e=>{ const b=e.target.closest('[data-z]'); if(b) openZone(b.dataset.z,b.dataset.h); });
+document.getElementById('mlist').addEventListener('click',e=>{ const b=e.target.closest('[data-z]'); if(b) allerUnivers(b.dataset.z,b.dataset.h); });
 function syncMissionBtn(){ mBtn.setAttribute('aria-expanded',String(!mBox.hidden)); }
-if(MOBILE()){ mBox.hidden=true; syncMissionBtn(); }
+syncMissionBtn();
 mBtn.addEventListener('click',()=>{ mBox.hidden=!mBox.hidden; syncMissionBtn(); });
 document.getElementById('recentrer').addEventListener('click',()=>{ S.libre=false; document.getElementById('recentrer').hidden=true; if(S.open) closePanel(); goal.target.set(vueGenerale.x,0,0); goal.zoom=vueGenerale.zoom; goal.yaw=0; });
 document.getElementById('btnMissions2').addEventListener('click',()=>{ menuAct.classList.remove('ouvert'); mBtn.click(); });
 const menuAct=document.getElementById('menu-actions'), bMenu=document.getElementById('btnMenu');
+function fermerMenu(){ menuAct.classList.remove('ouvert'); bMenu.setAttribute('aria-expanded','false'); }
+bMenu.innerHTML=QGNav.ICONES.menu;
 bMenu.addEventListener('click',(e)=>{ e.stopPropagation(); const o=menuAct.classList.toggle('ouvert'); bMenu.setAttribute('aria-expanded',String(o)); });
-document.addEventListener('click',(e)=>{ if(menuAct.classList.contains('ouvert') && !menuAct.contains(e.target) && e.target!==bMenu){ menuAct.classList.remove('ouvert'); bMenu.setAttribute('aria-expanded','false'); } });
+document.addEventListener('click',(e)=>{ if(menuAct.classList.contains('ouvert') && !menuAct.contains(e.target) && !bMenu.contains(e.target)) fermerMenu(); });
+/* Le menu : un bloc par univers, sa couleur, et à droite ce qu'il reste à faire */
+document.getElementById('menu-univers').innerHTML=QGNav.menu();
+document.getElementById('fen-ch').innerHTML=QGNav.ICONES.chercher; document.getElementById('fen-ch').onclick=()=>QGChercher.ouvrir();
+document.getElementById('fen-fermer').insertAdjacentHTML('afterbegin',ICO.retour);
+[['btnChercher','chercher'],['btnJournee','journee'],['btnMissions','missions'],['btnNotifs','cloche'],['btnSortir','sortir']].forEach(([id,k])=>document.getElementById(id).insertAdjacentHTML('afterbegin',QGNav.ICONES[k]));
+document.querySelector('.mn-d').insertAdjacentHTML('afterbegin',QGNav.ICONES.plus);
+document.querySelectorAll('.nav-bas button').forEach(b=>{ const k=b.dataset.bas||b.dataset.univers; b.innerHTML=`<i>${QGNav.ICONES[k]}</i><span>${b.textContent}</span>`+(b.dataset.univers?`<b data-nbu="${k}" hidden></b>`:''); });
+function majMenu(){
+  const auj=new Date().toLocaleDateString('en-CA');
+  const n={ demandes:groupesDem(demNouv()).length, devis:devisSt('brouillon').length+devisSt('valide').length, paiements:DATA.impayes.filter(f=>f.echeance&&f.echeance<auj).length, agenda:DATA.rdv.length, sav:savATraiter().length, livraisons:DATA.receptions, commandes:alertesStock().length };
+  document.querySelectorAll('[data-nb]').forEach(b=>{ const v=n[b.dataset.nb]||0; b.textContent=v; b.hidden=!v; });
+  document.querySelectorAll('[data-nbu]').forEach(b=>{ const v=aFaireZone(b.dataset.nbu); b.textContent=v; b.hidden=!v; });
+  const j=lignesJournee().length, bj=document.getElementById('nb-journee'); bj.textContent=j; bj.hidden=!j;
+  const zone=pageOuverte?pageOuverte.zone:(S.open==='quartier'?'enr':S.open);
+  document.querySelectorAll('.mu').forEach(m=>m.classList.toggle('ici',m.dataset.zone===zone));
+  document.querySelectorAll('.mu-l').forEach(l=>{ const ici=pageOuverte?l.dataset.k===pageOuverte.k:(S.open==='cedyan'&&l.dataset.k==='demandes'&&(S.onglet||{}).cedyan==='site'); if(ici) l.setAttribute('aria-current','page'); else l.removeAttribute('aria-current'); });
+}
+function allerUnivers(zone,etape){ if(!fen.hidden){ fermerFenetre(); if(!fen.hidden) return; } document.getElementById('journee').hidden=true; mBox.hidden=true; syncMissionBtn(); fermerMenu(); openZone(zone,etape); }
+document.addEventListener('click',(e)=>{
+  const u=e.target.closest('[data-univers]'); if(u) return allerUnivers(u.dataset.univers,u.dataset.etape);
+  const b=e.target.closest('[data-bas]'); if(b) return b.dataset.bas==='journee'?journee(true):QGChercher.ouvrir();
+});
+document.getElementById('btnChercher').addEventListener('click',()=>{ fermerMenu(); QGChercher.ouvrir(); });
+if(/Mac|iPhone|iPad/.test(navigator.platform||'')) document.querySelector('.mn-ch kbd').textContent='⌘ K';
+QGArranger.installer({ sb, dire:(a,b)=>toast(a,b) });
+QGChercher.installer({ sb, site:SITE, pret:()=>!!S.moi, donnees:()=>DATA,
+  aller:(g)=>{ if(g.page){ document.getElementById('journee').hidden=true; ouvrirFenetre(g.page); }
+    else { allerUnivers(g.zone,g.etape); if(g.demande) montrerDemande(g.demande); } } });
+// Depuis la recherche : la carte de ce client est mise en avant dans la liste
+function montrerDemande(id){ const d=DATA.demandes.find(x=>x.id===id); if(!d) return; const cle=cleP(d);
+  const carte=()=>[...pbody.querySelectorAll('[data-id]')].find(x=>{ const o=DATA.demandes.find(y=>y.id===x.dataset.id); return o&&cleP(o)===cle; });
+  for(const [z,o] of [['cedyan','site'],['cedyan','todo'],['enr','prevus']]){ openZone(z,o); const c=carte()?.closest('.ct'); if(c && !c.closest('.col').hidden){ requestAnimationFrame(()=>requestAnimationFrame(()=>{ c.scrollIntoView({block:'center'}); c.classList.add('trouve'); setTimeout(()=>c.classList.remove('trouve'),2600); })); return; } }
+  openZone('cedyan','site'); }
 
 const hint=document.getElementById('hint'); let hintGone=false;
 function hideHint(){ if(!hintGone){ hintGone=true; hint.classList.add('gone'); setTimeout(()=>hint.remove(),500); } }
@@ -1399,40 +1457,80 @@ document.addEventListener('qg-notifs',majBtnNotifs);
 document.getElementById('btnSortir').addEventListener('click',async()=>{ await sb.auth.signOut(); location.reload(); });
 
 /* ---- Ma journée : ce que Yann doit faire, en gros boutons, chaque matin ---- */
+// Chaque ligne : [nombre, singulier, pluriel, détail, lien, univers, icône, urgent]
+function lignesJournee(){
+  const auj=new Date().toLocaleDateString('en-CA'), retard=DATA.impayes.filter((f)=>f.echeance && f.echeance<auj);
+  const duJour=DATA.chantiers.filter((c)=>(c.date_visite && new Date(c.date_visite).toLocaleDateString('en-CA')===auj) || c.date_pose===auj);
+  const savJour=DATA.sav.filter((x)=>x.creneau && new Date(x.creneau).toLocaleDateString('en-CA')===auj);
+  const euroR=(l)=>l.reduce((a,f)=>a+(+f.reste_a_payer||0),0).toLocaleString('fr-FR',{maximumFractionDigits:0})+' €';
+  const noms=(l)=>l.map((x)=>x).filter(Boolean).slice(0,3).join(', ');
+  return [
+    [aRappeler().length,'nouvelle demande à rappeler maintenant','nouvelles demandes à rappeler maintenant',noms(aRappeler().map(d=>(d.contact?.nom||'Client')+' ('+dureeTxt(minDepuis(d))+')'))+' · objectif : moins de 15 min','#rappel','cedyan','demandes',true],
+    [savUrgent().length,'SAV urgent à rappeler','SAV urgents à rappeler',noms(savUrgent().map((x)=>x.nom)),'sav.html','enr','sav',true],
+    [retard.length,'paiement en retard','paiements en retard',retard.length?euroR(retard)+' à récupérer':'','paiements.html','cedyan','paiements',true],
+    [prioSansRappel().length,'demande urgente du site à traiter','demandes urgentes du site à traiter',noms(prioSansRappel().map((d)=>d.contact?.nom)),'#site','cedyan','demandes',true],
+    [DATA.aValider.length,'relance prête, à valider','relances prêtes, à valider',"Rien ne part sans ton accord",'#valider','cedyan','devis'],
+    [devisSt('brouillon').length,'devis à vérifier et valider','devis à vérifier et valider','Préparés depuis les demandes du site','#todo','cedyan','devis'],
+    [devisSt('valide').length,'devis validé à envoyer','devis validés à envoyer','','#todo','cedyan','devis'],
+    [aAppeler().length,'client à appeler','clients à appeler','Devis envoyés sans réponse','#pipe','cedyan','devis'],
+    [demNouv().length-prioSansRappel().length-aRappeler().length,'autre demande du site à traiter','autres demandes du site à traiter','Chaque carte dit quoi faire','#site','cedyan','demandes'],
+    [DATA.kbis.length,'compte pro à valider (Kbis)','comptes pros à valider (Kbis)',noms(DATA.kbis.map((k)=>k.entreprise||k.nom)),'#kbis','cedyan','demandes'],
+    [DATA.prix.length,'prix Dolibarr à valider','prix Dolibarr à valider',"Le prix public a changé dans Dolibarr",'#prix','cedyan','paiements'],
+    [DATA.rdv.length+savJour.length+duJour.length,"rendez-vous aujourd'hui","rendez-vous aujourd'hui",[...DATA.rdv.map((r)=>(r.heure_debut?String(r.heure_debut).slice(0,5).replace(':','h')+' ':'')+String(r.titre||'').replace(/^(?:\p{Extended_Pictographic}\uFE0F?\s*)+/u,'')),...savJour.map((x)=>'SAV '+(x.nom||'')),...duJour.map((c)=>(c.date_pose===auj?'Pose ':'Visite ')+c.client_nom)].slice(0,3).join(' · '),'agenda.html','enr','agenda'],
+    [savATraiter().length-savUrgent().length,'demande SAV à planifier','demandes SAV à planifier','','sav.html','enr','sav'],
+    [DATA.receptions,'livraison à ranger dans le stock','livraisons à ranger dans le stock','','stock.html?v=reception','stock','livraisons'],
+    [alertesStock().length,'produit à commander','produits à commander',"Sous le seuil d'alerte",'stock.html?v=commandes','stock','commandes'],
+  ].filter((l)=>l[0]>0);
+}
 function journee(forcer){
   const z=document.getElementById('journee'), jour=new Date().toLocaleDateString('en-CA');
   let vu=null; try{ vu=localStorage.getItem('qg-journee'); }catch{}
   if(!forcer && vu===jour) return;
   try{ localStorage.setItem('qg-journee',jour); }catch{}
-  const auj=jour, retard=DATA.impayes.filter((f)=>f.echeance && f.echeance<auj);
-  const duJour=DATA.chantiers.filter((c)=>(c.date_visite && new Date(c.date_visite).toLocaleDateString('en-CA')===auj) || c.date_pose===auj);
-  const savJour=DATA.sav.filter((x)=>x.creneau && new Date(x.creneau).toLocaleDateString('en-CA')===auj);
-  const euroR=(l)=>l.reduce((a,f)=>a+(+f.reste_a_payer||0),0).toLocaleString('fr-FR',{maximumFractionDigits:0})+' €';
-  const L=[
-    [savUrgent().length,'SAV urgent à rappeler','SAV urgents à rappeler',savUrgent().map((x)=>x.nom).slice(0,3).join(', '),'sav.html',true],
-    [retard.length,'paiement en retard','paiements en retard',retard.length?euroR(retard)+' à récupérer':'','paiements.html',true],
-    [DATA.rdv.length+savJour.length+duJour.length,'rendez-vous aujourd\'hui','rendez-vous aujourd\'hui',[...DATA.rdv.map((r)=>(r.heure_debut?String(r.heure_debut).slice(0,5).replace(':','h')+' ':'')+r.titre),...savJour.map((x)=>'SAV '+(x.nom||'')),...duJour.map((c)=>(c.date_pose===auj?'Pose ':'Visite ')+c.client_nom)].slice(0,3).join(' · '),'agenda.html'],
-    [DATA.aValider.length,'relance prête, à valider','relances prêtes, à valider',"Rien ne part sans ton accord",'#valider',true],
-    [DATA.prix.length,'prix Dolibarr à valider','prix Dolibarr à valider',"Le prix public a changé dans Dolibarr",'#prix'],
-    [demPrio('haute').length,'demande du site à rappeler vite','demandes du site à rappeler vite',demPrio('haute').map((d)=>d.contact?.nom||'').filter(Boolean).slice(0,3).join(', '),SITE+'/dashboard.html#demandes',true],
-    [demNouv().length-demPrio('haute').length,'autre demande du site à traiter','autres demandes du site à traiter','Chaque carte dit quoi faire',SITE+'/dashboard.html#demandes'],
-    [devisSt('brouillon').length,'devis à vérifier et valider','devis à vérifier et valider','Préparés tout seuls depuis le site','devis.html'],
-    [devisSt('valide').length,'devis validé à envoyer','devis validés à envoyer','','devis.html'],
-    [aAppeler().length,'client à appeler','clients à appeler','Devis envoyés sans réponse','devis.html'],
-    [savATraiter().length-savUrgent().length,'demande SAV à planifier','demandes SAV à planifier','','sav.html'],
-    [DATA.kbis.length,'compte pro à valider (Kbis)','comptes pros à valider (Kbis)',DATA.kbis.map((k)=>k.entreprise||k.nom).slice(0,3).join(', '),'https://cedyan-energy.net/dashboard.html#pros'],
-    [DATA.receptions,'livraison à ranger dans le stock','livraisons à ranger dans le stock','','stock.html?v=reception'],
-  ].filter((l)=>l[0]>0);
+  fermerMenu();
+  const L=lignesJournee();
   const prenom=((S.moi&&S.moi.nom)||'Yann').split(' ')[0];
   const h=new Date().getHours();
-  document.getElementById('j-titre').textContent=(h<12?'Bonjour ':h<18?'Bon après-midi ':'Bonsoir ')+prenom+' 👋';
+  document.getElementById('j-titre').textContent=(h<12?'Bonjour ':h<18?'Bon après-midi ':'Bonsoir ')+prenom;
   const d=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
-  document.getElementById('j-date').textContent=d.charAt(0).toUpperCase()+d.slice(1)+(L.length?' · voici ce qui t\'attend, dans l\'ordre :':'');
-  document.getElementById('j-liste').innerHTML=L.length?`<ul>${L.map(([n,s1,s2,sous,href,urg])=>`<li><a class="j-l ${urg?'urg':''}" href="${href}" ${href.startsWith('http')?'target="_blank" rel="noopener"':''}><span class="j-n">${n}</span><span class="j-t">${n>1?s2:s1}${sous?`<small>${esc(sous)}</small>`:''}</span><span class="j-go" aria-hidden="true">›</span></a></li>`).join('')}</ul>`
-    :`<p class="j-ok">✅ Rien d'urgent : tout est à jour. Bonne journée !</p>`;
-  z.hidden=false; document.getElementById('j-fermer').focus();
+  document.getElementById('j-date').textContent=d.charAt(0).toUpperCase()+d.slice(1);
+  const ligne=([n,s1,s2,sous,href,zone,ico,urg])=>`<li><a class="j-l" data-zone="${zone}" href="${href}"><i class="j-i">${QGNav.ICONES[ico]}</i><span class="j-t"><b>${n}</b> ${n>1?s2:s1}${sous?`<small>${esc(sous)}</small>`:''}</span><span class="j-go" aria-hidden="true">›</span></a></li>`;
+  const bloc=(titre,cls,zone,l)=>l.length?`<h3 class="j-h ${cls}" ${zone?`data-zone="${zone}"`:''}>${titre}</h3><ul>${l.map(ligne).join('')}</ul>`:'';
+  // D'abord l'urgent, puis chaque univers dans sa couleur
+  document.getElementById('j-liste').innerHTML=L.length?bloc('En premier','j-h--urg','',L.filter((l)=>l[7]))+Object.entries(QGNav.UNIVERS).map(([k,u])=>bloc(u.nom,'',k,L.filter((l)=>!l[7]&&l[5]===k))).join('')
+    :`<p class="j-ok">Rien d'urgent : tout est à jour. Bonne journée !</p>`;
+  z.hidden=false; document.getElementById('j-liste').scrollTop=0; document.getElementById('j-titre').focus({preventScroll:true});
 }
-document.getElementById('j-liste').addEventListener('click',(e)=>{ const l=e.target.closest('a[href="#valider"],a[href="#prix"]'); if(!l) return; e.preventDefault(); document.getElementById('journee').hidden=true; openZone('cedyan',l.getAttribute('href').slice(1)); });
+document.getElementById('j-liste').addEventListener('click',(e)=>{ const l=e.target.closest('a[href^="#"]'); if(!l) return; e.preventDefault(); const h=l.getAttribute('href').slice(1); if(h==='rappel') rappelMasque=null; allerUnivers('cedyan',h==='rappel'?'site':h); });
+/* ---- Rappel express : appeler chaque nouvelle demande du site dans les 15 minutes ----
+   Une demande reste « à rappeler » tant que personne n'a cliqué sur Appeler (statut nouveau). */
+const DELAI_RAPPEL=15;
+const prioSansRappel=()=>{ const r=new Set(aRappeler().map(d=>d.id)); return demPrio('haute').filter(d=>!r.has(d.id)); };
+const aRappeler=()=>demNouv().filter(d=>Date.now()-new Date(d.created_at)<48*36e5 && (d.contact||{}).telephone).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+const minDepuis=d=>Math.max(0,Math.round((Date.now()-new Date(d.created_at))/6e4));
+const dureeTxt=m=>m<60?m+' min':m<1440?Math.floor(m/60)+' h '+String(m%60).padStart(2,'0'):Math.floor(m/1440)+' j';
+let rappelMasque=null;
+function majRappel(){
+  const z=document.getElementById('rappel'); if(!z||!S.moi) return;
+  const L=aRappeler(); if(!L.length){ z.hidden=true; return; }
+  const d=L[0], m=minDepuis(d), c=d.contact||{}, retard=m>DELAI_RAPPEL;
+  if(rappelMasque===d.id+':'+(retard?1:0)){ z.hidden=true; return; }
+  const ids=idsGroupe(d).join(',');
+  z.className=retard?'retard':'';
+  z.innerHTML=`<div class="r-barre"><i style="width:${Math.min(100,m/DELAI_RAPPEL*100)}%"></i></div><button type="button" class="r-x" aria-label="Masquer">×</button>
+    <div class="r-in"><p class="r-k">${retard?'À rappeler, en retard de '+dureeTxt(m-DELAI_RAPPEL):'Nouvelle demande · rappelle dans les '+(DELAI_RAPPEL-m)+' min'}</p>
+    <p class="r-nom">${esc(c.nom||c.telephone)}</p><a class="r-go" href="tel:${esc(c.telephone)}" data-rappel="${d.id}">${ICO.tel}Appeler</a>
+    <p class="r-sous">${esc([d.type==='pack-cyclone'?'Pack cyclone':d.type==='devis'?'Demande de devis':d.type==='contact'?'Message':'Questionnaire',c.commune].filter(Boolean).join(' · '))} · il y a ${dureeTxt(m)}</p>
+    ${L.length>1?`<p class="r-plus">+ ${L.length-1} autre${L.length>2?'s':''} à rappeler, la plus ancienne d'abord</p>`:''}</div>`;
+  z.hidden=false;
+}
+document.getElementById('rappel').addEventListener('click',e=>{
+  if(e.target.closest('.r-x')){ const d=aRappeler()[0]; if(d) rappelMasque=d.id+':'+(minDepuis(d)>DELAI_RAPPEL?1:0); majRappel(); return; }
+  const a=e.target.closest('[data-rappel]'); if(!a) return;
+  const d=DATA.demandes.find(v=>v.id===a.dataset.rappel); if(!d) return;
+  sb.from('demandes').update({statut:'en_cours',traite_par:S.moi?.email||null,updated_at:new Date().toISOString()}).in('id',idsGroupe(d)).then(()=>{ gain(15,'Client rappelé'); setTimeout(rafraichir,1500); });
+});
+setInterval(majRappel,30000);
 document.getElementById('j-fermer').onclick=()=>{ document.getElementById('journee').hidden=true; };
 document.getElementById('journee').addEventListener('click',(e)=>{ if(e.target.id==='journee') e.currentTarget.hidden=true; });
 document.getElementById('btnJournee').onclick=()=>journee(true);
@@ -1442,7 +1540,7 @@ async function demarrer(){
   if(!session) return montrerConnexion();
   const { data:eq }=await sb.from('staff').select('email,nom').ilike('email',session.user.email).maybeSingle();
   if(!eq){ await sb.auth.signOut(); return montrerConnexion("Ce compte n'a pas accès au QG."); }
-  ecranCo.hidden=true; S.moi=eq;
+  ecranCo.hidden=true; S.moi=eq; QGArranger.charger(eq.email);
   if(window.QGMotDePasse) QGMotDePasse.siBesoin(sb);
   document.querySelector('.who h1').textContent='QG de '+(eq.nom||'Yann').split(' ')[0];
   try{ await charger(); }catch(err){ toast('Oups','Données indisponibles : '+(err.message||err),'warn'); }
@@ -1450,6 +1548,7 @@ async function demarrer(){
   // Lien de la notification « relances à valider » : on ouvre directement la colonne
   const qs=new URLSearchParams(location.search), via=qs.has('valider')?'valider':qs.has('prix')?'prix':'';
   if(via){ S.viaValider=true; history.replaceState(null,'',location.pathname); openZone('cedyan',via); } else if(!S.viaValider) journee(false);
+  if(qs.has('chercher')){ history.replaceState(null,'',location.pathname); document.getElementById('journee').hidden=true; QGChercher.ouvrir(); }
   majBtnNotifs();
   setInterval(async()=>{ if(document.hidden) return; try{ await charger(); refresh(); if(S.open){ const y=pbody.querySelector('.cols')?.scrollTop||0; render(); const c=pbody.querySelector('.cols'); if(c) c.scrollTop=y; } }catch{} },60000);
 }

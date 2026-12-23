@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-zone="stock">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -130,13 +130,17 @@ main{padding-top:24px}
   .onglets{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 14px;padding:2px 16px 6px}.onglet{flex:none;white-space:nowrap}
 }
 </style>
-<script src="embed.js"></script>
+<link rel="stylesheet" href="qg-theme.css?v=3">
+<link rel="stylesheet" href="qg-nav.css?v=1">
+<script src="qg-ui.js?v=2" defer></script>
+<script src="qg-nav.js?v=1" defer></script>
+<script src="embed.js?v=2"></script>
 </head>
 <body>
 <header class="hero-qg">
   <div class="hero-qg__in">
     <div class="hero-qg__haut"><img class="hero-qg__logo" src="logo-cedyan.png" alt="Cedyan Energy" width="150" height="45"><nav><a href="/">← QG</a><a href="devis.html">Devis</a></nav><span class="esp"></span><span class="etat" id="etat" hidden></span></div>
-    <div class="hero-qg__titre"><p class="hero-qg__kicker">Stock commun Cedyan et ENR Pose</p><h1>Votre stock, en un coup d'œil</h1><p class="hero-qg__sous">Ce qui est là, ce qui est réservé, ce qu'il faut commander.</p></div>
+    <div class="hero-qg__titre"><p class="hero-qg__kicker">Stock commun Cedyan et ENR Pose</p><h1>Stock</h1><p class="hero-qg__sous">Ce qui est là, ce qui est réservé, ce qu'il faut commander.</p></div>
     <div class="kpis" id="kpis"></div>
   </div>
 </header>
@@ -154,7 +158,7 @@ const nb = (n) => (Number(n) || 0).toLocaleString("fr-FR", { maximumFractionDigi
 const dateC = (d) => d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "";
 function info(t, err) { etat.hidden = !t; etat.textContent = t || ""; etat.classList.toggle("err", !!err); if (t && !err) { clearTimeout(info.t); info.t = setTimeout(() => (etat.hidden = true), 2200); } }
 const L = { articles: [], receptions: [], commandes: [], mouv: [] };
-let onglet = new URLSearchParams(location.search).get("v") || "stock", filtre = "tout", cherche = "", ouvert = null;
+let onglet = new URLSearchParams(location.search).get("v") || "stock", filtre = "tout", cherche = new URLSearchParams(location.search).get("q") || "", ouvert = null;
 
 // Supabase renvoie 1000 lignes au maximum par appel : on lit le stock par paquets pour ne rien oublier
 async function toutLeStock() {
