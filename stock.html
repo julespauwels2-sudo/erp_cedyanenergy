@@ -130,9 +130,11 @@ main{padding-top:24px}
   .onglets{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 14px;padding:2px 16px 6px}.onglet{flex:none;white-space:nowrap}
 }
 </style>
-<link rel="stylesheet" href="qg-theme.css?v=2">
-<script src="qg-ui.js?v=1" defer></script>
-<script src="embed.js"></script>
+<link rel="stylesheet" href="qg-theme.css?v=3">
+<link rel="stylesheet" href="qg-nav.css?v=1">
+<script src="qg-ui.js?v=2" defer></script>
+<script src="qg-nav.js?v=1" defer></script>
+<script src="embed.js?v=2"></script>
 </head>
 <body>
 <header class="hero-qg">
@@ -156,7 +158,7 @@ const nb = (n) => (Number(n) || 0).toLocaleString("fr-FR", { maximumFractionDigi
 const dateC = (d) => d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "";
 function info(t, err) { etat.hidden = !t; etat.textContent = t || ""; etat.classList.toggle("err", !!err); if (t && !err) { clearTimeout(info.t); info.t = setTimeout(() => (etat.hidden = true), 2200); } }
 const L = { articles: [], receptions: [], commandes: [], mouv: [] };
-let onglet = new URLSearchParams(location.search).get("v") || "stock", filtre = "tout", cherche = "", ouvert = null;
+let onglet = new URLSearchParams(location.search).get("v") || "stock", filtre = "tout", cherche = new URLSearchParams(location.search).get("q") || "", ouvert = null;
 
 // Supabase renvoie 1000 lignes au maximum par appel : on lit le stock par paquets pour ne rien oublier
 async function toutLeStock() {

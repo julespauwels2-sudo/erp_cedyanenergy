@@ -111,9 +111,11 @@ main{padding-top:24px}
 
 @media (max-width:640px){.hero-qg__sous{display:none}.hero-qg h1{font-size:1.5rem}.hero-qg__titre{margin-top:14px}.hero-qg__logo{width:120px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px}.kpi{padding:12px 14px}.kpi b{font-size:1.5rem}.kpi small{display:none}.onglets{flex-wrap:nowrap;overflow-x:auto;margin:0 -14px 14px;padding:2px 14px 6px}.onglet{flex:none}}
 </style>
-<link rel="stylesheet" href="qg-theme.css?v=2">
-<script src="qg-ui.js?v=1" defer></script>
-<script src="embed.js"></script>
+<link rel="stylesheet" href="qg-theme.css?v=3">
+<link rel="stylesheet" href="qg-nav.css?v=1">
+<script src="qg-ui.js?v=2" defer></script>
+<script src="qg-nav.js?v=1" defer></script>
+<script src="embed.js?v=2"></script>
 </head>
 <body>
 <header class="hero-qg">
@@ -207,7 +209,7 @@ function editer(x) {
       <label class="ch">${type === "rdv" ? "Jour" : "Pour quand (facultatif)"}<input type="date" id="f-jour" value="${esc(x.jour || "")}" ${type === "rdv" ? "required" : ""}></label>
       ${type === "rdv" ? `<div class="deux"><label class="ch">Début<input type="time" id="f-hd" value="${esc((x.heure_debut || "").slice(0, 5))}"></label><label class="ch">Fin<input type="time" id="f-hf" value="${esc((x.heure_fin || "").slice(0, 5))}"></label></div><label class="ch">Lieu<input id="f-lieu" value="${esc(x.lieu || "")}"></label>` : ""}
       <label class="ch">Notes<textarea id="f-notes" rows="2">${esc(x.notes || "")}</textarea></label>
-      <div class="bas">${n ? "<span></span>" : `<button type="button" class="btn petit" id="f-suppr" style="color:#b42318;border-color:#f3c7c2">🗑 Supprimer</button>`}<span style="display:flex;gap:8px"><button type="button" class="btn petit" id="f-annuler">Annuler</button><button class="btn petit" style="background:#14551f;border-color:#14551f;color:#fff" id="f-ok">Enregistrer</button></span></div>`;
+      <div class="bas">${n ? "<span></span>" : `<button type="button" class="btn petit" id="f-suppr" style="color:#b42318;border-color:#f3c7c2">🗑 Supprimer</button>`}<span style="display:flex;gap:8px"><button type="button" class="btn petit" id="f-annuler">Annuler</button><button class="btn petit" style="background:var(--zc);border-color:#14551f;color:#fff" id="f-ok">Enregistrer</button></span></div>`;
     form.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { x = { ...x, titre: document.getElementById("f-titre").value, jour: document.getElementById("f-jour").value }; type = b.dataset.t; dessiner(); }));
     window.Calendrier && Calendrier.amenager(form);
     document.getElementById("f-annuler").onclick = () => dlg.close();

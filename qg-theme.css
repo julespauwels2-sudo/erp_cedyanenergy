@@ -5,9 +5,6 @@
    Toujours en clair, même si l'appareil est en mode sombre.
    ========================================================= */
 :root{--sable:#F6F5EF;--ink:#17261C;--ink-2:#5F6B62;--trait-q:#E6E3D8;--zc:#14551f;--zc-pale:#EEF3EC;color-scheme:light}
-html[data-zone="cedyan"]{--zc:#1F4AA8;--zc-pale:#EDF1FA}
-html[data-zone="enr"]{--zc:#0E9C8F;--zc-pale:#E8F5F3}
-html[data-zone="stock"]{--zc:#9A6B00;--zc-pale:#FBF4E2}
 html,body{background:var(--sable)!important;color:var(--ink)}
 
 /* Bandeau du haut : une barre blanche, le nom de la page, les chiffres */
@@ -87,3 +84,6 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
 input[type=checkbox],input[type=radio]{accent-color:var(--zc)}
 .carte h2,.formu h2,.entete h2{letter-spacing:-.015em;font-weight:800}
 .etapes button.ici{background:var(--zc)!important;color:#fff!important}
+/* Les anciens verts prennent la couleur de l'univers */
+:root{--vert:var(--zc);--vert-2:var(--zc)}
+dialog .btn:not(.clair):not(.danger):not(.petit){background:var(--zc);border-color:var(--zc);color:#fff}

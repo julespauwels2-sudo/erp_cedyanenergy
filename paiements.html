@@ -130,9 +130,11 @@ main{padding-top:24px}
   .onglets{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 14px;padding:2px 16px 6px}.onglet{flex:none;white-space:nowrap}
 }
 </style>
-<link rel="stylesheet" href="qg-theme.css?v=2">
-<script src="qg-ui.js?v=1" defer></script>
-<script src="embed.js"></script>
+<link rel="stylesheet" href="qg-theme.css?v=3">
+<link rel="stylesheet" href="qg-nav.css?v=1">
+<script src="qg-ui.js?v=2" defer></script>
+<script src="qg-nav.js?v=1" defer></script>
+<script src="embed.js?v=2"></script>
 </head>
 <body>
 <header class="hero-qg">
@@ -154,7 +156,7 @@ const app = document.getElementById("app"), etat = document.getElementById("etat
 const { esc, eur, date, enRetard, joursRetard, TYPE } = QGDoli;
 function info(t, err) { etat.hidden = !t; etat.textContent = t || ""; etat.classList.toggle("err", !!err); if (t && !err) { clearTimeout(info.t); info.t = setTimeout(() => (etat.hidden = true), 3500); } }
 const SOC = { cedyan: "Cedyan", enr: "ENR Pose" };
-let F = [], J = [], vue = "a_payer";
+let F = [], J = [], vue = "a_payer", client = new URLSearchParams(location.search).get("q") || "";
 
 async function charger() {
   const [f, j] = await Promise.all([
@@ -194,7 +196,10 @@ function rendre() {
   const tab = (k, t, n) => `<button class="puce" data-v="${k}" aria-pressed="${vue === k}">${t}${n != null ? " (" + n + ")" : ""}</button>`;
   let h = `<div class="outils" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px">${tab("a_payer", "À encaisser", ap.length)}${tab("payees", "Payées", null)}${tab("dolibarr", "Connexion Dolibarr", null)}<span style="flex:1"></span>
     <button class="btn petit" id="maj">🔄 Mettre à jour</button></div>`;
-  if (vue === "a_payer") {
+  if (client && vue !== "dolibarr") { // venu de la recherche : toutes les factures d'un seul client
+    const l = F.filter((x) => (x.client_nom || "") === client);
+    h += `<div class="outils" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><h2 style="margin:0">Factures de ${esc(client)}</h2><button class="btn petit" id="tous">Voir tous les clients</button></div>${l.map(carte).join("") || `<p class="vide">Aucune facture pour ce client.</p>`}`;
+  } else if (vue === "a_payer") {
     h += rt.length ? `<h2 style="margin:6px 0 10px">🔴 En retard</h2>${rt.map(carte).join("")}` : `<p class="vide">✅ Aucun paiement en retard.</p>`;
     if (ok.length) h += `<h2 style="margin:18px 0 10px">Bientôt à payer</h2>${ok.map(carte).join("")}`;
   } else if (vue === "payees") h += payees.length ? payees.map(carte).join("") : `<p class="vide">Aucune facture payée pour l'instant.</p>`;
@@ -202,7 +207,8 @@ function rendre() {
     <section class="carte"><h2>Catalogue</h2><p class="meta">Relie automatiquement les produits du site aux produits Dolibarr qui ont la même référence (rien n'est créé ni supprimé dans Dolibarr).</p><button class="btn" id="rappro">Relier le catalogue à Dolibarr</button><p class="meta" id="rappro-res"></p></section>
     <section class="carte"><h2>Derniers échanges</h2>${J.length ? `<ul style="list-style:none;padding:0;margin:0">${J.map((x) => `<li style="padding:6px 0;border-bottom:1px solid #eef2ee"><b style="color:${x.ok ? "#218034" : "#c0392b"}">${x.ok ? "✓" : "✗"}</b> ${new Date(x.created_at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${esc(x.action)}<br><span class="meta">${esc((x.detail || "").slice(0, 220))}</span></li>`).join("")}</ul>` : `<p class="meta">Rien pour l'instant.</p>`}</section>`;
   app.innerHTML = h;
-  app.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => { vue = b.dataset.v; rendre(); }));
+  const tous = document.getElementById("tous"); if (tous) tous.onclick = () => { client = ""; history.replaceState(null, "", location.pathname + (document.documentElement.classList.contains("embed") ? "?embed=1" : "")); rendre(); };
+  app.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => { vue = b.dataset.v; client = ""; rendre(); }));
   app.querySelectorAll("[data-relance]").forEach((b) => (b.onclick = async () => {
     const f = F.find((x) => x.id === b.dataset.relance);
     if (!confirm(`Envoyer un rappel de paiement à ${f.client_nom || ""} (${f.email}) pour ${eur(f.reste_a_payer)} ?\n\nIl part au nom de ${SOC[f.entite]}.`)) return;
