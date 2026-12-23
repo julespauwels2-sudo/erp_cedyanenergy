@@ -379,10 +379,11 @@ body.fen-ouverte .missions,body.fen-ouverte .nav-bas{display:none}
 }
 </style>
 <link rel="stylesheet" href="qg-nav.css?v=1">
-<link rel="stylesheet" href="qg-menu.css?v=1">
+<link rel="stylesheet" href="qg-menu.css?v=2">
 <script src="qg-ui.js?v=2" defer></script>
 <script src="qg-nav.js?v=1"></script>
 <script src="qg-chercher.js?v=1"></script>
+<script src="qg-arranger.js?v=1"></script>
 </head>
 <body>
 <canvas id="c" aria-label="Vue 3D du magasin de Yann"></canvas>
@@ -407,6 +408,7 @@ body.fen-ouverte .missions,body.fen-ouverte .nav-bas{display:none}
   <div id="menu-univers"></div>
   <div class="mn-bas">
     <button id="btnMissions" type="button" aria-expanded="false" aria-controls="missions"><span>Missions du jour</span> <b id="mcount">0/4</b></button>
+    <button id="btnArranger" type="button"><span>Arranger le menu</span></button>
     <button id="btnNotifs" type="button"><span>Notifications</span></button>
     <button id="btnSortir" type="button"><span>Quitter</span></button>
   </div>
@@ -1382,6 +1384,7 @@ document.addEventListener('click',(e)=>{
 });
 document.getElementById('btnChercher').addEventListener('click',()=>{ fermerMenu(); QGChercher.ouvrir(); });
 if(/Mac|iPhone|iPad/.test(navigator.platform||'')) document.querySelector('.mn-ch kbd').textContent='⌘ K';
+QGArranger.installer({ sb, dire:(a,b)=>toast(a,b) });
 QGChercher.installer({ sb, site:SITE, pret:()=>!!S.moi, donnees:()=>DATA,
   aller:(g)=>{ if(g.page){ document.getElementById('journee').hidden=true; ouvrirFenetre(g.page); }
     else { allerUnivers(g.zone,g.etape); if(g.demande) montrerDemande(g.demande); } } });
@@ -1537,7 +1540,7 @@ async function demarrer(){
   if(!session) return montrerConnexion();
   const { data:eq }=await sb.from('staff').select('email,nom').ilike('email',session.user.email).maybeSingle();
   if(!eq){ await sb.auth.signOut(); return montrerConnexion("Ce compte n'a pas accès au QG."); }
-  ecranCo.hidden=true; S.moi=eq;
+  ecranCo.hidden=true; S.moi=eq; QGArranger.charger(eq.email);
   if(window.QGMotDePasse) QGMotDePasse.siBesoin(sb);
   document.querySelector('.who h1').textContent='QG de '+(eq.nom||'Yann').split(' ')[0];
   try{ await charger(); }catch(err){ toast('Oups','Données indisponibles : '+(err.message||err),'warn'); }
